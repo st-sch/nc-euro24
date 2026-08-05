@@ -184,6 +184,23 @@ on the CSV already on disk, and is testable exactly like notebooks 02–14.
   just a quick re-run to confirm nothing broke syntactically before
   clearing.
 
+## Table cells: standardize on print-to-markdown
+
+Some notebooks (04, 06) already follow the pattern: compute a dataframe →
+bare display for inspection → a dedicated `print(df.to_markdown())` cell →
+a markdown cell right after with that exact text pasted in (this is what
+becomes a paper table, e.g. Table S2/S4). Other notebooks (07) had a table
+sitting only as a bare dataframe display, with no markdown/paste step.
+
+Check every remaining notebook for this and add the `print(...to_markdown())`
++ pasted-markdown-cell pair proactively wherever a notebook's filename
+implies it produces a table (`tabsN` in the name) but doesn't yet have one
+in this form — don't wait to be asked per-notebook. Insert right after the
+existing inspection cell, execute, capture the exact printed text, paste it
+into a new markdown cell, then re-verify (the dataframe's own diff already
+covers correctness; this step just needs the printed text and the pasted
+cell to match character-for-character).
+
 ## Cleanup conventions
 
 - Descriptive names over terse ones (`week_start`/`week_end` not
