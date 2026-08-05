@@ -132,6 +132,19 @@ pixels, not a localized edge) — that spread pattern is the tell versus a
 real regression. Same diagnostic as before: rerun the pre-edit notebook
 (from git) a couple of times and confirm it disagrees with itself too.
 
+The string-hash-order issue (see `set(vac_data.city)` above) also shows up
+as `dict(zip(list(set(some_strings)), some_color_list))` — a common
+idiom for building a category→color lookup. Confirmed in
+`09_fig4_figs9_tabs8.ipynb`: a `cats_clus` inspection dataframe's `color`
+column differed between runs because `cats` was a list of OSM key prefix
+strings. Before treating this as a bug, check whether the resulting
+mapping actually reaches a saved figure/table, or only an inert column in
+a bare-display inspection cell — trace it downstream rather than assuming.
+Also note: this same idiom is perfectly deterministic when `cats` holds
+small integers instead of strings (CPython hashes small ints to
+themselves, so `set()` order over them never varies) — same code shape,
+different risk depending on the element type.
+
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
 tells you *that* something changed, not *what* — and the original is
