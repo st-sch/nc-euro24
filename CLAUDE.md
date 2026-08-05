@@ -121,6 +121,17 @@ line in its printed text — expect that one line to differ and check
 everything else (coefficients, R², F-statistic, AIC/BIC...) matches
 exactly instead.
 
+`sns.stripplot(..., jitter=...)` (and similar dodge/jitter plotting calls)
+draws each point at a randomly jittered x-offset using numpy's global
+random state — if no seed was set earlier in that notebook, the point
+cloud (and therefore the saved image) differs on every run, unmodified
+code included. Confirmed for `08_fig3_tabs7.ipynb`: three independent runs
+of the pre-edit notebook produced three different image hashes, with
+differing pixels spread across the whole plot area (tens of thousands of
+pixels, not a localized edge) — that spread pattern is the tell versus a
+real regression. Same diagnostic as before: rerun the pre-edit notebook
+(from git) a couple of times and confirm it disagrees with itself too.
+
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
 tells you *that* something changed, not *what* — and the original is
