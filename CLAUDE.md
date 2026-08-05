@@ -116,6 +116,11 @@ suspect this before assuming a real regression — confirm by running the
 pre-edit notebook (from git) twice and checking it also disagrees with
 itself.
 
+`statsmodels`' `model.summary()` also embeds a wall-clock `Date`/`Time`
+line in its printed text — expect that one line to differ and check
+everything else (coefficients, R², F-statistic, AIC/BIC...) matches
+exactly instead.
+
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
 tells you *that* something changed, not *what* — and the original is
