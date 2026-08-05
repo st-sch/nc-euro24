@@ -26,3 +26,4 @@ figures/*.svg
 
 # ???
 **/.DS_Store
+__pycache__
