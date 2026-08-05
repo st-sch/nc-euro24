@@ -145,6 +145,17 @@ small integers instead of strings (CPython hashes small ints to
 themselves, so `set()` order over them never varies) — same code shape,
 different risk depending on the element type.
 
+`sns.lineplot(...)` on *unaggregated* data also draws a bootstrapped
+confidence-interval band by default (`errorbar=('ci', 95)`, no `errorbar=`
+override) — another unseeded-randomness source, confirmed the same way in
+`10_figs7_tabs7.ipynb` (three runs of the unmodified notebook, three
+different image hashes for that one plot). Contrast with a `lineplot`/
+`relplot(kind="line")` fed already-aggregated data (e.g.
+`.groupby(...).mean().reset_index()` first) — no CI band to bootstrap,
+fully deterministic. When a saved figure differs and the plotting call is
+a seaborn line/strip/violin/swarm plot, check whether it's the
+jitter-points or the CI-band case before assuming a regression.
+
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
 tells you *that* something changed, not *what* — and the original is
