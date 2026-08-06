@@ -1,57 +1,133 @@
 # nc-euro24
 
-This is a study of close-range contacts associated with mass gathering events (MGE) based on mobile phone data.
+This is a study of close-range contacts associated with mass gathering events (MGEs) — football matches, concerts, festivals and fairs — based on anonymized GPS location data from ~350,000 mobile phone users in Germany, April–August 2024. The manuscript draft lives in [`draft/`](draft/) (not tracked in this public repo); the analysis pipeline here reproduces every figure and supplementary table in it.
 
-## Data extraction
+This README is a walkthrough for reproducing those figures and tables. For conventions, data schemas, and methodology notes aimed at someone *extending* this codebase (adding a new notebook, a new figure), see [`CLAUDE.md`](CLAUDE.md) instead — this file is reproduction-focused.
 
-The following data extraction scripts query and pre-process a number of aggregation tables from NET CHECK's Crowdsourcing data analysis pipeline as well as imported OpenStreetMap (OSM) data which are all stored in a non-public PostgreSQL database. The pre-processed data are saved in [`data/`](data/) (not included here because too large for Github; will be made available elsewhere).
+## AI assistance disclosure
 
-Data pre-processing scripts:
+The data analysis, all analysis code, and the manuscript itself were designed and written entirely by the human authors, without AI assistance. After that work was complete, an AI coding assistant (Claude) was used only to clean up the already-finished analysis notebooks for readability — renaming variables, removing dead code, deduplicating repeated boilerplate, adding explanatory comments — and to write/maintain this README and `CLAUDE.md`. Every cleanup change was verified to reproduce the same figures, tables, and data outputs as the original code (byte-identical, or accounting for a few known sources of harmless non-determinism in some plotting libraries — see `CLAUDE.md`); no scientific content, computation, or result was altered by this process.
 
-| script(s) | pre-processing step | saved in |
-|-----------|---------------------|----------|
-| [`sql/`](sql/) | collect metadata about the GPS panel and mass events | PostgreSQL database |
-| [`00_metadata.ipynb`](00_metadata.ipynb) | collect metadata about the GPS panel and mass events | [`data/metadata`](data/metadata) |
-| [`01_data.ipynb`](01_data.ipynb) | gather contact data from the GPS panel | [`data/fig1`](data/fig[x]) |
+## Quick facts
 
-PostgreSQL database tables used in these scripts:
+- **The PostgreSQL database this pipeline originally queried no longer exists.** Three notebooks (`00_metadata.ipynb`, `01_data.ipynb`, `15_data_zenodo.ipynb` for its now-dead DB-touching cells only — see below) can never be re-executed from scratch again, by anyone. Everything else is fully reproducible from the pre-processed data already in [`data/`](data/).
+- If you're reproducing the paper's figures rather than extending the pipeline, you almost certainly want to **start at notebook `02`**, not `00`.
+- Data is deposited on Zenodo: [10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145). [`data/`](data/) is the full pre-processed dataset used to generate every figure; [`data_zenodo/`](data_zenodo/) is the public, hashed-device-ID subset actually published there (built by `15_data_zenodo.ipynb`).
+
+## Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+jupyter nbconvert --to notebook --execute --inplace <notebook>.ipynb   # headless run
+# or: jupyter lab, and run cells interactively
+```
+
+Notebooks are meant to be run from the repo root (they use paths like `data/fig1/...` relative to it) with a kernel that has the venv above active.
+
+## Pipeline overview
+
+```
+sql/  ─────────────────┐
+                        ▼
+             (live DB, now gone)
+                        │
+     ┌──────────────────┴───────────────────┐
+     ▼                                       ▼
+00_metadata.ipynb                    01_data.ipynb
+(panel/event/stadium metadata)       (co-location contacts)
+     │                                       │
+     └──────────────┬────────────────────────┘
+                     ▼
+              data/metadata, data/fig1-6, data/figs1
+                     │
+     ┌───────────────┼──────────────────────────────┐
+     ▼               ▼                               ▼
+02-14_*.ipynb   15_data_zenodo.ipynb            (this is where you
+(figures/tables  (public data export,            almost certainly
+ for the paper)   no DB needed)                  want to start)
+     │                     │
+     ▼                     ▼
+  plots/                data_zenodo/
+```
+
+`00` and `01` query the (now dead) database and write their results to `data/`. Every other notebook reads only from `data/` (or `data/metadata`) and needs no database access at all — including `15_data_zenodo.ipynb`, which despite its position in the pipeline has no DB dependency (it just re-shapes files already in `data/` for public release).
+
+## Reproducing the figures (notebooks 02–14)
+
+Run in numeric order; a couple of notebooks in the middle only exist to compute values another notebook later hardcodes (noted below). Each notebook's own header comment and per-cell comments explain what it's doing; this table is the map.
+
+| notebook | produces | notes |
+|---|---|---|
+| [`02_figs1.ipynb`](02_figs1.ipynb) | Fig S1 | interactive per-city maps of raw pings (5 example MGEs); output is manually exported (screenshots), not a saved file |
+| [`03_fig1_figs3_figs4.ipynb`](03_fig1_figs3_figs4.ipynb) | Fig 1, S3, S4 | host-city and Germany-wide detrended contact-rate time series |
+| [`04_tabs2_tabs3.ipynb`](04_tabs2_tabs3.ipynb) | Table S2, S3 | MGE vs. non-MGE significance tests, across co-location resolutions |
+| [`05_figs5.ipynb`](05_figs5.ipynb) | Fig S5 (schematic panels) | synthetic lattice-vs-complete-graph illustration; no data dependency |
+| [`06_figs5_tabs4.ipynb`](06_figs5_tabs4.ipynb) | Fig S5 (data panels), Table S4 | fits the sampling-bias scaling model (city & stadium regressions); **the resulting exponents are hardcoded into notebook 07** |
+| [`07_fig2_figs6_tabs8.ipynb`](07_fig2_figs6_tabs8.ipynb) | Fig 2, S6 | bias-corrected contact-rate ranking across MGE types, using the exponents from `06` |
+| [`08_fig3_tabs7.ipynb`](08_fig3_tabs7.ipynb) | Fig 3 | hourly contacts around EURO 2024 matches with German participation |
+| [`09_fig4_figs9_tabs8.ipynb`](09_fig4_figs9_tabs8.ipynb) | Fig 4, S9 | contact-setting clustering, host cities, EURO 2024 German matches |
+| [`10_figs7_tabs7.ipynb`](10_figs7_tabs7.ipynb) | Fig S7 | hourly contacts around a non-football MGE (Rammstein concert by default; swap in the commented-out DoKomi option to reproduce the fair case) |
+| [`11_figs8.ipynb`](11_figs8.ipynb) | Fig S8 | worked example of OSM reverse-geocoding for one contact; static plot + interactive map, no saved file |
+| [`12_figs10.ipynb`](12_figs10.ipynb) | Fig S10 | schematic: example recurrent vs. random contact heatmap |
+| [`13_fig5_figs11_tabs9_tabs10.ipynb`](13_fig5_figs11_tabs9_tabs10.ipynb) | Fig 5, S11, Table S9, S10 | recurrent/random contact classification, home-to-home ("small-world") distances, statistical tests |
+| [`14_fig6_figs12_figs13.ipynb`](14_fig6_figs12_figs13.ipynb) | Fig 6, S12, S13 | nationwide OSM-point contact clustering, focused on the ESP–GER semifinal (July 5, 2024) |
+
+**Note on table numbering:** the `tabsN` suffixes above name a *notebook*, and were assigned at some point against a version of the manuscript's table numbering — the current `draft/si.tex` numbers some supplementary tables one off from what several filenames suggest (S7 and S8 look swapped between notebooks 07/08/10; S9/S10/S11 look shifted by one in 09/13). The notebook filenames haven't been touched to fix this — see the "Known discrepancy" note in `CLAUDE.md` before trusting a `tabsN` filename as the literal table number in the current draft.
+
+Every one of these notebooks reads only from `data/` — no database, no notebook-to-notebook execution order dependency beyond "06 before 07" (for the hardcoded exponents) and "09/14 before nothing" (their outputs aren't reused elsewhere). Re-running any of them reproduces its plots in `plots/<figX>/` byte-for-byte, with the caveats below.
+
+### Things that legitimately differ between runs
+
+A handful of plotting calls have inherent, harmless non-determinism (embedded timestamps, unseeded jitter/bootstrap in a few seaborn calls, Python's string-hash randomization affecting draw order in a couple of spots). If a re-run produces a pixel-different JPG/PDF in one of these spots, that's expected — see the "Known sources of harmless non-determinism" section in `CLAUDE.md` for the specific list and how to confirm it's not a real regression.
+
+## Notebooks that need the (now dead) database
+
+`00_metadata.ipynb` and `01_data.ipynb` query NET CHECK's PostgreSQL/PostGIS database (raw GPS pings, aggregation tables, an imported OpenStreetMap extract for Germany — see [`sql/`](sql/) for the schema-setup queries) and write their results to `data/metadata` and `data/fig1`–`data/fig6`. That database no longer exists, so these two notebooks can only ever be read for reference now, not re-executed from scratch. The data they already produced is what every other notebook (and the Zenodo deposit) is built on.
+
+| script(s) | what it did | wrote to |
+|---|---|---|
+| [`sql/`](sql/) | one-time setup: import the OSM Germany extract and derive tile/grid lookup tables used by the co-location queries | PostgreSQL database |
+| [`00_metadata.ipynb`](00_metadata.ipynb) | panel size/activity metadata, stadium/event/fanzone metadata | `data/metadata` |
+| [`01_data.ipynb`](01_data.ipynb) | co-location contact detection, at several spatial/temporal resolutions, plus OSM/home-work settings mapping | `data/fig1`–`data/fig6` |
+
+Database tables these scripts queried (for provenance/reference only):
 
 | table | content |
 |-------|---------|
 | `ex_corona_sdkv6` | raw mobile phone GPS samples |
-| `covid_dids_pings_per_day_sdkv6` | aggregated daily counts of device IDs and pings per area and home location; used for stadium visitor counts and city-level ping frequency |
-| `covid_network_sdkv6_tl[3,6,7,8]_[10,60]m` | |
-| `covid_results_sdkv6` | daily panel data for Germany: number of active device IDs and sample rates per location and day |
-| `home_work_sdkv6` | home/work location assignments per device ID; used to count devices with home in Germany |
-| `ts_plz_population` | ZIP code to city mapping; used to join device-level home locations to city names |
+| `covid_dids_pings_per_day_sdkv6` | aggregated daily counts of device IDs and pings per area and home location |
+| `covid_network_sdkv6_tl[3,6,7,8]_[10,60]m` | precomputed co-location pairs at each spatial tile size (`tl3`/`tl6`/`tl7`/`tl8`) and time window (`10`/`60` min) |
+| `covid_results_sdkv6` | daily panel data for Germany: active device IDs and sample rates per location and day |
+| `home_work_sdkv6` | home/work location assignments per device ID |
+| `ts_plz_population` | ZIP code to city/population mapping |
 | `cluster_search_areas_v2` | stadium metadata |
-| `planet_osm_polygon` | OpenStreetMap polygon geometries; used to spatially define city boundaries for the home location count |
-| `planet_osm_line` | |
-| `planet_osm_point` | |
-| `tuberlin_euro2024_tileid` | |
-| `tuberlin_euro2024_contour` | |
-| `tuberlin_euro2024_osm` | |
-| `tuberlin_euro2024_osm2` | |
-| `tuberlin_euro2024_tile2osmid` | |
-| `euro2024_poi_all_smallestpolygon_cities` | |
-| `txc_dt_grid_1000m` | |
+| `planet_osm_polygon`, `planet_osm_line`, `planet_osm_point` | OpenStreetMap geometries (Germany extract) |
+| `tuberlin_euro2024_tileid`, `tuberlin_euro2024_contour`, `tuberlin_euro2024_osm`, `tuberlin_euro2024_osm2`, `tuberlin_euro2024_tile2osmid` | tile/grid ↔ OSM feature lookup tables (built by `sql/`) |
+| `euro2024_poi_all_smallestpolygon_cities` | OSM points of interest matched to their smallest enclosing polygon, by city |
+| `txc_dt_grid_1000m` | 1 km grid used for spatial aggregation |
 
-## Analysis
+## Publishing data (notebook 15)
 
-The following Jupyter notebooks (Python) reproduce the Figures and Tables of the paper. The names of the notebooks are according to which figure they produce the plots and table data of. The plots are saved in pdf and jpg format in [`plots/`](plots/).
+[`15_data_zenodo.ipynb`](15_data_zenodo.ipynb) reads the already-produced files in `data/`, hashes device IDs and drops a few columns not meant for public release, and writes the result to `data_zenodo/`. It has no database dependency and is fully re-executable.
 
-| Jupyter notebook | content | saved in |
-|------------------|---------|----------|
-| [`02_fig1.ipynb`](02_fig1.ipynb) | generate plots of Figure 1 | [`plots/fig1`](plots/fig1) |
-| [`03_fig2_figs1.ipynb`](03_fig2_figs1.ipynb) | generate plots of Figures 2 and S1 | [`plots/fig2`](plots/fig2), [`plots/figs1`](plots/figs1) |
-| [`04_tabs2_tabs3.ipynb`](04_tabs2_tabs3.ipynb) | generate data of Tables S2 and S3 | — |
-| [`05_figs2.ipynb`](05_figs2.ipynb) | generate plots of Figure S2 | [`plots/figs2`](plots/figs2) |
-| [`06_figs2_tabs4.ipynb`](06_figs2_tabs4.ipynb) | generate plots of Figure S2 and data of Table S4 | [`plots/figs2`](plots/figs2) |
-| [`07_fig3_tabs8.ipynb`](07_fig3_tabs8.ipynb) | generate plots of Figure 3 and data of Table S8 | [`plots/fig3`](plots/fig3) |
-| [`08_fig4_tabs9.ipynb`](08_fig4_tabs9.ipynb) | generate plots of Figure 4 and data of Table S9 | [`plots/fig4`](plots/fig4) |
-| [`09_fig5_tabs12.ipynb`](09_fig5_tabs12.ipynb) | generate plots of Figure 5 and data of Table S12 | [`plots/fig5`](plots/fig5) |
-| [`10_figs3_tabs9.ipynb`](10_figs3_tabs9.ipynb) | generate plots of Figure S3 and data of Table S9 | [`plots/figs3`](plots/figs3) |
-| [`11_figs4.ipynb`](11_figs4.ipynb) | generate plots of Figure S4 | [`plots/figs4`](plots/figs4) |
-| [`12_fig6.ipynb`](12_fig6.ipynb) | generate plots of Figure 6 | [`plots/fig6`](plots/fig6) |
-| [`13_fig6_figs7_tabs10_tabs11.ipynb`](13_fig6_figs7_tabs10_tabs11.ipynb) | generate plots of Figures 6 and S7 and data of Tables S10 and S11 | [`plots/fig6`](plots/fig6), [`plots/figs7`](plots/figs7) |
-| [`14_fig7.ipynb`](14_fig7.ipynb) | generate plots of Figure 7 | [`plots/fig7`](plots/fig7) |
+## Repo layout
+
+| path | contents |
+|---|---|
+| `common.py` | shared plot style + date-range helper used by most notebooks (see `CLAUDE.md`) |
+| `sql/` | one-time DB setup queries (OSM import, tile/grid lookups) — historical reference only |
+| `00_metadata.ipynb`, `01_data.ipynb` | data extraction from the (now dead) database |
+| `02`–`14_*.ipynb` | figures and tables for the paper (see table above) |
+| `15_data_zenodo.ipynb` | builds the public Zenodo data release from `data/` |
+| `data/` | pre-processed data consumed by notebooks 02–15 (not tracked in this public repo — see Zenodo) |
+| `data_zenodo/` | the public subset of `data/` actually deposited on Zenodo |
+| `plots/` | every notebook's output figures, one subfolder per figure (`fig1`, `figs1`, `fig2`, ...) |
+| `figures/` | manuscript-ready assembled figure files (not tracked in this public repo) |
+| `draft/` | manuscript source (not tracked in this public repo) |
+| `notebooks/` | the author's personal scratch/exploration notebooks — not part of the reproducibility pipeline, not tracked in this public repo |
+
+## Code and data availability
+
+Scripts and data to reproduce all figures and results in the manuscript are deposited on GitHub ([github.com/st-sch/nc-euro24](https://github.com/st-sch/nc-euro24)) and Zenodo ([10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145)).

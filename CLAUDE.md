@@ -63,6 +63,180 @@ the checked-in `README.md` predates the current file-numbering scheme and is
 out of date — updating it is in scope, but only to correct facts, not to
 change the structure it describes.
 
+## Known discrepancy: table numbering in filenames vs. current draft
+
+Notebook filenames encode which figure/table they produce (e.g. `tabs8` =
+"this notebook produces Table S8"), and elsewhere in this file that's
+treated as ground truth. But cross-checking against the table captions
+actually in `draft/si.tex` turned up a likely off-by-one, first appearing
+at S7:
+
+| filename says | si.tex caption actually matches | notebook(s) |
+|---|---|---|
+| Table S7 | Table S8 ("Significance of pre/post-event contacts", the hourly p-value tables) | `08_fig3_tabs7.ipynb`, `10_figs7_tabs7.ipynb` |
+| Table S8 | Table S7 ("Notable news articles on MGE", the rainfall/riot bullet list) | `07_fig2_figs6_tabs8.ipynb` |
+| Table S8 | Table S9 ("Contact settings with similar dynamics in host cities", the cluster/map-feature weight table) | `09_fig4_figs9_tabs8.ipynb` |
+| Table S9, S10 | Table S10, S11 (the two small-worldness KS/Mann-Whitney tables) | `13_fig5_figs11_tabs9_tabs10.ipynb` |
+| Table S12 | Table S12 (matches) | `14_fig6_figs12_figs13.ipynb` |
+
+Likely explanation: the manuscript was revised (a table inserted or
+reordered) after the notebooks were named, and the filenames were never
+updated. (`si.tex` itself has a stray broken ref in the S8 caption,
+`Fig.~\ref{eq:rgg_scaling}`, consistent with it being mid-revision.)
+
+Per the user's call: **document using the filenames as-is, don't rename
+notebooks, don't "fix" the numbers** — this table exists so the mismatch
+gets reconciled deliberately (by the user, against whatever the actual
+submitted numbering ends up being) rather than silently baked into
+anyone's mental model. Re-check this against `draft/si.tex` if the
+manuscript is revised again.
+
+## Nomenclature
+
+Short names recur across notebooks with consistent meaning. Preferred
+descriptive spellings are given where a notebook has already been cleaned
+up to use them; older/uncleaned code may still use the short form.
+
+| name | meaning |
+|---|---|
+| `cdef` | co-location resolution key, e.g. `'tl7_10m'` = ~16 m spatial tile (`tl7`) × 10-minute time window. Alternatives seen in sensitivity analyses: `tl5`≈62 m, `tl6`, `tl8`≈8 m, and a `_60m` time-window variant. Selects which precomputed `data/fig1/*_{cdef}.csv` file to load. |
+| `period_start`, `period_end` (was `di`/`df`) | start/end date of the analysis period — 2024 calendar weeks 18–31, i.e. 2024-04-29 to 2024-08-04. Built by `common.week_range()`. |
+| `ndids` | panel size: number of unique device IDs observed for a given scope (city/Germany/stadium). |
+| `pdid` | population share of the panel: `ndids / population`. |
+| `pdid_stad` | venue-level counterpart to `pdid`: `ndids_stad / capacity` (panel devices detected inside the stadium, as a share of stadium capacity). `ndids_stad` comes from `panelstad_data2.csv` merged on `day`/`area_id`. |
+| `fpingsperdid` | ping frequency per device per day, as a *fraction of the day* (raw pings-per-device-per-day divided by 144, the number of 10-minute windows/day). Used as a sampling-activity covariate. A `_wo_inactive` variant excludes device-days with zero pings from the average (documents an alternative the author considered; both are usually computed, only one used). |
+| `expo_city_p`, `expo_city_q`, `expo_stad_p`, `expo_stad_q` | OLS log-log regression exponents (contacts ~ `ndids`^p · `fpingsperdid`^q) fit separately for cities and stadiums in `06_figs5_tabs4.ipynb`, then hardcoded into `07_fig2_figs6_tabs8.ipynb` to bias-correct contact rates before ranking MGEs. |
+| `hour_rel` | hour relative to an event's start hour (`hour - hour_match`); 0 = the event's start hour. |
+| `match_rel` | categorical label derived from `hour_rel`: `'before match'` / `'during match'` / `'after match'` (and sometimes `'day of the match'` for the full-day aggregate, usually computed but not plotted — see the commented-out concat line wherever you see it). |
+| `event` (boolean column) | whether a row corresponds to an actual MGE occurrence (`True`) vs. a non-event baseline day (`False`) — baselines are usually the same weekday 7 days earlier, or a random non-event day matched on city/weekday. |
+| `stability` / `randstab` | contact-recurrence classification: `0` = "random" (the device pair co-located on exactly one day over the whole period), `1` = "recurrent"/"stable" (co-located on ≥2 days). Computed once as `randstab` and merged onto other frames by `pair`. |
+| `dhome1`, `dhome2` | contact-to-home distance for device 1 and 2 of a pair, sorted so `dhome1 <= dhome2` (device identity within a pair is otherwise arbitrary). |
+| `dhometohome` | home-to-home distance between the two contact partners — the "small-world" / effective-travel-distance metric in Fig 5. |
+| `pair` | either a device-pair identifier (string/hashed, small-worldness notebooks) or, after a `groupby(...).pair.apply(len)`-style aggregation, a *count of contacts* — same column name reused for both across the pipeline; check which stage of a notebook you're in. |
+| `venue` | an OSM key:value pair identifying a contact setting/map feature, e.g. `'amenity:parking'`. A leading `*` (e.g. `'*amenity:bench'`) marks a feature derived from an OSM *point* (node) rather than a polygon/line geometry — this convention is used consistently for display labels, not in the raw data. |
+| `to_cluster`, `to_cluster2`, `to_cluster3` | standard clustering-pipeline stage names, in order: raw pivoted (feature × condition) matrix → deviation-from-baseline matrix → z-score normalized matrix (via `sklearn.StandardScaler`) — the last of which feeds `sns.clustermap`. |
+| `cats_clus` | dataframe mapping each clustered item (map feature) to its assigned cluster number, from `scipy.cluster.hierarchy.fcluster` cutting the clustermap's own linkage matrix at a fixed depth (`depth = 3` throughout). |
+| column suffixes `_1`/`_2`/`_3` | scope, in the sense the paper uses "host venue / host city / Germany": `_1` = host city, `_2` = host venue/stadium, `_3` = Germany at-large. Not universal — always check the surrounding `rename(columns=...)` in the specific notebook. |
+| `min_contacts` (was `ncthr`) | minimum contact-count threshold used to exclude sparse/unreliable rows before a regression or clustering step. |
+
+## Methodology (notebook ↔ paper section map)
+
+For anyone adding a new notebook against this same data: here's which
+existing notebook implements which piece of the paper's Methods/SI, so you
+can reuse the pattern instead of re-deriving it.
+
+| method | paper section(s) | implemented in |
+|---|---|---|
+| Co-location contact definition (16 m / 10 min default) and sensitivity to alternative resolutions | Methods "Co-location contacts"; SI "Co-location contacts", "Spatio-temporal resolution", "Duration of contacts", "Counting contacts" | `01_data.ipynb` (extraction), `04_tabs2_tabs3.ipynb` (sensitivity significance tests) |
+| Detrended host-city / Germany-wide contact rate time series (weekday- and holiday-adjusted baseline) | Methods "Contact rates in MGE host cities" | `03_fig1_figs3_figs4.ipynb` |
+| Sampling-bias scaling correction: OLS on `log(ndids)`, `log(fpingsperdid)` | Methods "Contact rate comparison across MGEs and host cities"; SI "Comparability of contact exposures across MGEs" | `06_figs5_tabs4.ipynb` (fits exponents), `07_fig2_figs6_tabs8.ipynb` (applies them to rank MGEs) |
+| Hourly contact dynamics around a single event (before/during/after) | Methods "Spatio-temporal contact dynamics"; SI "Temporal distribution of MGE contacts" | `08_fig3_tabs7.ipynb` (EURO 2024, German matches), `10_figs7_tabs7.ipynb` (Rammstein/DoKomi) |
+| Contact-setting reverse geocoding to OSM features | Methods "Contact settings from reverse geocoding"; SI "Identification of contact settings using OpenStreetMap" | `11_figs8.ipynb` (worked example), applied throughout `09`/`14` |
+| Hierarchical clustering of settings by similarity of contact-dynamics profile (Pearson correlation matrix, Ward linkage, Euclidean metric, cut to 3 clusters) | SI "Identifying settings with similar contact dynamics" (host cities subsection → `09`; Germany at-large subsection → `14`) | `09_fig4_figs9_tabs8.ipynb` (host cities, EURO 2024 German matches), `14_fig6_figs12_figs13.ipynb` (nationwide, ESP–GER semifinal) |
+| Recurrent vs. random contact classification (co-located on ≥2 days vs. exactly 1) | SI "Recurrence of contacts", "Counting recurrent and random contacts" | `12_figs10.ipynb` (schematic), `13_fig5_figs11_tabs9_tabs10.ipynb` (applied + tested) |
+| Home-to-home ("small-world") distance | SI "Smallworldness of contacts" | `13_fig5_figs11_tabs9_tabs10.ipynb` |
+
+## Notebook structure: sibling main/extended figure cells
+
+Several notebooks contain two (or more) near-duplicate plotting cells: a
+"main text" version and an "extended"/SI version of the same plot, one
+right after the other, differing mainly in which columns/series are
+included, axis scaling, or scope (all cities vs. one city). When asked to
+modify or extend *any* figure, check for a sibling cell first — the
+fastest and safest path is usually to diff the two existing cells and port
+the relevant bit across, not to build from scratch. Every cell in every
+notebook already has a comment saying what it is (a real figure, an
+unsaved exploratory variant, a sanity check, ...) from the cleanup pass —
+read those first to find the siblings below quickly. Known instances,
+notebook by notebook:
+
+- **`03_fig1_figs3_figs4.ipynb`** — cities section: Fig 1 (`plots/fig1`)
+  plots only 3 selected cities (Düsseldorf, Frankfurt, Stuttgart); the very
+  next two cells run the identical plot for *all* cities, unique and
+  non-unique contacts respectively (both unsaved/exploratory) — that's the
+  template for "show more cities" or "show non-unique instead of unique".
+  Fig S3 then combines unique+non-unique into one long-format plot. Germany
+  section: a detrended and a non-detrended version of the same plot are
+  each unsaved, then combined into the saved Fig S4 — template for adding a
+  third baseline variant.
+- **Fig 2 vs. Fig S6** (`07_fig2_figs6_tabs8.ipynb`): both are `sns.PairGrid`
+  dot plots of `to_plot2` with `y_vars=["event"]`. Fig 2 uses
+  `x_vars=['ncontacts_1','ncontacts_3']` (host city, Germany; linear axes,
+  `titles_top = ['host city', 'Germany']`, `aspect=.1`). Fig S6 uses
+  `x_vars=['ncontacts_2','ncontacts_1','ncontacts_3']` — host venue
+  (`ncontacts_2`) added as the first column — with `ax.set_xscale('log')`
+  per axis, different `xmin`/`xmax` padding (`.5x`/`1.5x` instead of
+  `-5`/`+5`), `aspect=.15`, and a 3-element `titles`/`titles_top`. Adding a
+  column to Fig 2 is "copy S6's `x_vars`/`titles`/`titles_top`/loop body
+  in"; decide there whether to also adopt S6's log scale, since it's
+  presumably there because venue-level contacts span a much wider range.
+- **Fig 4 vs. Fig S9** (`09_fig4_figs9_tabs8.ipynb`): Fig 4 panel A is the
+  clustermap; Fig S9 is a per-feature (not per-cluster-aggregate) barplot
+  breakdown — a finer-grained sibling rather than a column-superset one,
+  but same "check the SI version first" logic applies.
+- **Fig 3/S7 "_line"/"_simple" variants** (`08_fig3_tabs7.ipynb`,
+  `10_figs7_tabs7.ipynb`): the saved-but-unused alternate visualizations
+  (violin+stick, line plot) sitting next to the actual figure are earlier
+  exploration, not siblings to extend from.
+- **`13_fig5_figs11_tabs9_tabs10.ipynb`** has the cleanest instance of this
+  pattern in the repo: the entire "## 10 cities" section (Fig 5, Fig S11,
+  Table S9/S10 rows) is repeated cell-for-cell in the "## 1 city" section
+  right after it, with the only difference being a
+  `dist_cmp[dist_cmp.city=='Gelsenkirchen']` filter. **Adding a third scope**
+  (e.g. a different single city) means copying that whole section and
+  swapping the filter — every cell's comment already says "(10 cities)" or
+  "(Gelsenkirchen)" to make the parallel obvious.
+- **Fig 6 panel B and its stacked-subplot alternate**
+  (`14_fig6_figs12_figs13.ipynb`): same `changes`/`for_heatmap9` data, two
+  different layouts — one combined-axes plot (saved) and one 3-row
+  stacked-subplot version (unsaved, `plt.savefig` calls commented out).
+  Template if asked to switch which layout is the saved one, or to add a
+  new cluster/row to the stacked version.
+- **`06_figs5_tabs4.ipynb`** ("## for cities" vs "## for stadiums"): the
+  same OLS-regression-and-scatter procedure run twice, once per scope, each
+  producing its own Fig S5 panel and Table S4 exponents — template for
+  adding a third scope (e.g. a fan-zone-level regression).
+
+## Data files
+
+Column lists below come from reading notebook *code* (what columns it
+accesses/renames/merges on) — never from opening files under `data/`
+directly, per the hard rule above. "Writer" = the notebook whose DB query
+produces the file; "readers" = notebooks 02–15 that consume it. Treat this
+as a map of what each notebook expects, not a verified schema dump.
+
+| file | columns used in code | writer | readers |
+|---|---|---|---|
+| `data/metadata/panel_data.csv` | `city`, `ndids` | 00 | 06, 07 |
+| `data/metadata/panel_data_germany.csv` | `day`, `ndid_1`, `ndid_2`, `pdid_1`, `pdid_2` | 00 | 07 |
+| `data/metadata/stadium_data.csv` | `city`, `area_id`, `capacity`, `population` | 00 | 06, 07 |
+| `data/metadata/stadname_data.csv` | `area_id`, `area_name` | 00 | none currently — the `aid2name`/`aid2city`-from-this-file code path was dead in 03/07/09 (removed in cleanup); `aid2city` there is built from a hardcoded dict instead |
+| `data/metadata/data_pingfreq.csv` | `city`, `ndids` (renamed `ndids_wo_inactive`), `npings` | 00 | 06, 07 |
+| `data/metadata/panelstad_data2.csv` | `day`, `area_id`, `ndids` (becomes `ndids_stad` after merge) | 00 | 06, 07 |
+| `data/metadata/event_data.csv` | `day`, `city`, `area_id`, `match`, `is_football`, `capacity` | 00 | 01, 03, 06, 07, 08, 10, 13 |
+| `data/metadata/euro2024_match_data.csv` | `city`, `day`, `hour_match`, `match` | 00 | 01, 08 |
+| `data/metadata/vacation_data.csv` | `city`, `day_start`, `day_end` | 00 | 03, 07 |
+| `data/fig1/ncontacts_cities_{cdef}.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_nonunique_stadium`, `contacts_unique`, `contacts_unique_stadium` | 01 | 06, 07 |
+| `data/fig1/ncontacts_germany_{cdef}.csv` | same minus `city`/`event` | 01 | 03, 07 |
+| `data/fig1/colocations_{cities,germany}_{cdef}.csv` | `day`, `tl{n}`, `stime`, `dids_x`, `dids_y`, `in_stadium`, `city` (cities file only), `lon`, `lat` — raw co-location pairs, upstream of the `ncontacts_*` aggregates | 01 | 15 (hashes `dids_x`/`dids_y` for public release) |
+| `data/fig1/sensitivity_cities.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_unique`, `to_baseline_nonunique`, `to_baseline_unique` | 01 | 04 |
+| `data/fig1/sensitivity_germany.csv` | same minus `city`/`event` | 01 | 04 |
+| `data/fig3/contacts_cities_stadiums.csv` | `city`, `day`, `stime`, `dids`/`pair`, `in_stadium`, `area_id` (`hour` derived from `stime`) | 01 | 08, 10, 15 |
+| `data/fig3/contacts_cities_stadiums_tmp.csv` | raw pre-pair form: `day`, `stime`, `tl7`, `dids`, `sources`, `lon`, `lat`, `in_stadium`, `area_id`, `city` | 01 (written, then immediately reloaded within the same notebook) | 15 |
+| `data/fig4/contacts_matchdays_osmmapped.csv` | `city`, `germany`, `hour_rel`, `tl`, `tile_id`, plus arbitrary OSM attribute columns | 01 | 09, 15 |
+| `data/fig4/contacts_matchdays_osmpointmapped2.csv` | `city`, `germany`, `hour_rel`, `tl`, `osm_id_point`, `amenity_point`, `service_point`, `shop_point`, `tourism_point` | 01 | 09, 11, 15 |
+| `data/fig4/contacts_matchdays_homework.csv` | `city`, `germany`, `hour_rel`, `tl`, `tile_id`, `is_home`, `is_work` (renamed `home`/`work` downstream) | 01 | 09, 15 |
+| `data/fig4/contact_osm_map_osmid_*.gpkg` | geopackage of contact points/polygons for one illustrative tile (Fig S8 example) | 01 | 11 |
+| `data/fig5/follow_didpairs.csv` | `day`, `stime`, `pair` (`tl7` dropped) | 01 | 13, 15 |
+| `data/fig5/follow_didpairs_cities.csv` | `day`, `city`, `stime`, `pair`, `area_id`, `dhome1`, `dhome2`, `dhometohome` (`lon`/`lat` dropped) | 01 | 13, 15 |
+| `data/fig6/poi_contacts2.csv` | `venue`, `venue_type`, `day`, `stime`, `pair` (`hour` derived) | 01 | 14, 15 |
+| `data/fig6/poi_contacts3.csv` | polygon-inclusive alternative to `poi_contacts2.csv` — referenced only in a commented-out line in 01 and 14, effectively unused | 01 (commented out) | none |
+| `data/fig6/fanzone0_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, `osm_id`, `name` | 01 (written, then reloaded) | 15 |
+| `data/fig6/osmnode_contacts.csv` | `amenity`, `service`, `shop`, `tourism`, `day`, `stime`, `dids`, `lon`, `lat`, `tl7` | 01 (written, then reloaded) | 15 |
+| `data/fig6/homework_contacts.csv` | `day`, `stime`, `tl{n}`, `lon`, `lat`, `dids`, `is_home`, `is_work` | 01 (written, then reloaded) | none — not read by 15 |
+| `data/fig6/osmpolygonline_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, plus many OSM feature columns (`cn_poi.*`, duplicate `.1` columns dropped) | 01 (written, then reloaded) | none — not read by 15 |
+| `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (dropped before public release) | 01 | 02, 15 |
+
 ## Environment
 
 - `.venv` has `jupyter`/`nbconvert` installed (`requirements.txt`).
