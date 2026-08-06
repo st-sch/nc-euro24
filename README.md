@@ -6,13 +6,13 @@ This README is a walkthrough for reproducing those figures and tables. For conve
 
 ## AI assistance disclosure
 
-The data analysis, all analysis code, and the manuscript itself were designed and written entirely by the human authors, without AI assistance. After that work was complete, an AI coding assistant (Claude) was used only to clean up the already-finished analysis notebooks for readability — renaming variables, removing dead code, deduplicating repeated boilerplate, adding explanatory comments — and to write/maintain this README and `CLAUDE.md`. Every cleanup change was verified to reproduce the same figures, tables, and data outputs as the original code (byte-identical, or accounting for a few known sources of harmless non-determinism in some plotting libraries — see `CLAUDE.md`); no scientific content, computation, or result was altered by this process.
+The data analysis, all analysis code, and the manuscript itself were designed and written entirely by the human authors, without AI assistance. After that work was complete, an AI coding assistant (Claude) was used to clean up the already-finished analysis notebooks for readability — renaming variables, removing dead code, deduplicating repeated boilerplate, adding explanatory comments — to close a couple of gaps where a notebook's code no longer regenerated data or panels that were already part of the published figures/dataset (e.g. a missing metadata export, a figure panel that could no longer be reproduced from the checked-in code), and to write/maintain this README and `CLAUDE.md`. Every change was verified to reproduce the same figures, tables, and data outputs as the original code and already-published artifacts (byte-identical, or accounting for a few known sources of harmless non-determinism in some plotting libraries — see `CLAUDE.md`); no scientific content, computation, or result was altered by this process.
 
 ## Quick facts
 
 - **The PostgreSQL database this pipeline originally queried no longer exists.** Three notebooks (`00_metadata.ipynb`, `01_data.ipynb`, `15_data_zenodo.ipynb` for its now-dead DB-touching cells only — see below) can never be re-executed from scratch again, by anyone. Everything else is fully reproducible from the pre-processed data already in [`data/`](data/).
 - If you're reproducing the paper's figures rather than extending the pipeline, you almost certainly want to **start at notebook `02`**, not `00`.
-- Data is deposited on Zenodo: [10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145). [`data/`](data/) is the full pre-processed dataset used to generate every figure; [`data_zenodo/`](data_zenodo/) is the public, hashed-device-ID subset actually published there (built by `15_data_zenodo.ipynb`).
+- Data is deposited on Zenodo: [10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145). If you don't have repo-internal access to the full dataset, download that deposit and unzip it into [`data/`](data/) — see [`data/README.md`](data/README.md). It's an anonymized export (hashed device IDs, a few internal columns dropped) built by `15_data_zenodo.ipynb`, but it's enough to reproduce every figure and table in notebooks `02`–`14` byte-for-byte (one small caveat for `11`, noted there).
 
 ## Setup
 
@@ -54,13 +54,15 @@ sql/  ─────────────────┐
 
 `00` and `01` query the (now dead) database and write their results to `data/`. Every other notebook reads only from `data/` (or `data/metadata`) and needs no database access at all — including `15_data_zenodo.ipynb`, which despite its position in the pipeline has no DB dependency (it just re-shapes files already in `data/` for public release).
 
+The Zenodo deposit's contents are exactly what's under `data_zenodo/` locally, just uploaded under the name `data/` — so downloading and unzipping it *is* seeding your own `data/` folder, for anyone who doesn't have the original internal dataset.
+
 ## Reproducing the figures (notebooks 02–14)
 
 Run in numeric order; a couple of notebooks in the middle only exist to compute values another notebook later hardcodes (noted below). Each notebook's own header comment and per-cell comments explain what it's doing; this table is the map.
 
 | notebook | produces | notes |
 |---|---|---|
-| [`02_figs1.ipynb`](02_figs1.ipynb) | Fig S1 | interactive per-city maps of raw pings (5 example MGEs); output is manually exported (screenshots), not a saved file |
+| [`02_figs1.ipynb`](02_figs1.ipynb) | Fig S1 | interactive per-city maps of raw pings, 5 cities × 2 days each (an MGE day and its non-event baseline 7 days earlier, per the figure's left/right panels); output is manually exported (screenshots), not a saved file |
 | [`03_fig1_figs3_figs4.ipynb`](03_fig1_figs3_figs4.ipynb) | Fig 1, S3, S4 | host-city and Germany-wide detrended contact-rate time series |
 | [`04_tabs2_tabs3.ipynb`](04_tabs2_tabs3.ipynb) | Table S2, S3 | MGE vs. non-MGE significance tests, across co-location resolutions |
 | [`05_figs5.ipynb`](05_figs5.ipynb) | Fig S5 (schematic panels) | synthetic lattice-vs-complete-graph illustration; no data dependency |
@@ -77,6 +79,8 @@ Run in numeric order; a couple of notebooks in the middle only exist to compute 
 **Note on table numbering:** the `tabsN` suffixes above name a *notebook*, and were assigned at some point against a version of the manuscript's table numbering — the current `draft/si.tex` numbers some supplementary tables one off from what several filenames suggest (S7 and S8 look swapped between notebooks 07/08/10; S9/S10/S11 look shifted by one in 09/13). The notebook filenames haven't been touched to fix this — see the "Known discrepancy" note in `CLAUDE.md` before trusting a `tabsN` filename as the literal table number in the current draft.
 
 Every one of these notebooks reads only from `data/` — no database, no notebook-to-notebook execution order dependency beyond "06 before 07" (for the hardcoded exponents) and "09/14 before nothing" (their outputs aren't reused elsewhere). Re-running any of them reproduces its plots in `plots/<figX>/` byte-for-byte, with the caveats below.
+
+This holds whether `data/` is the full internal dataset or the anonymized Zenodo export — see [`data/README.md`](data/README.md) for the one notebook (`11`) with a minor caveat when running against the Zenodo export specifically.
 
 ### Things that legitimately differ between runs
 
@@ -110,7 +114,7 @@ Database tables these scripts queried (for provenance/reference only):
 
 ## Publishing data (notebook 15)
 
-[`15_data_zenodo.ipynb`](15_data_zenodo.ipynb) reads the already-produced files in `data/`, hashes device IDs and drops a few columns not meant for public release, and writes the result to `data_zenodo/`. It has no database dependency and is fully re-executable.
+[`15_data_zenodo.ipynb`](15_data_zenodo.ipynb) reads the already-produced files in `data/` and writes the anonymized public release to `data_zenodo/`: hashing device IDs and dropping a few internal columns where privacy requires it, and copying files verbatim where it doesn't (metadata, aggregate contact counts, example geopackages — none of these contain device-level or personally identifiable data). It has no database dependency and is fully re-executable. `data_zenodo/`'s contents are what actually get uploaded to Zenodo, under the name `data/`.
 
 ## Repo layout
 
@@ -120,11 +124,11 @@ Database tables these scripts queried (for provenance/reference only):
 | `sql/` | one-time DB setup queries (OSM import, tile/grid lookups) — historical reference only |
 | `00_metadata.ipynb`, `01_data.ipynb` | data extraction from the (now dead) database |
 | `02`–`14_*.ipynb` | figures and tables for the paper (see table above) |
-| `15_data_zenodo.ipynb` | builds the public Zenodo data release from `data/` |
+| `15_data_zenodo.ipynb` | builds the public Zenodo data release from `data/` (not tracked in this public repo) |
 | `data/` | pre-processed data consumed by notebooks 02–15 (not tracked in this public repo — see Zenodo) |
-| `data_zenodo/` | the public subset of `data/` actually deposited on Zenodo |
+| `data_zenodo/` | the public subset of `data/` actually deposited on Zenodo (not tracked in this public repo — get it from Zenodo instead) |
 | `plots/` | every notebook's output figures, one subfolder per figure (`fig1`, `figs1`, `fig2`, ...) |
-| `figures/` | manuscript-ready assembled figure files (not tracked in this public repo) |
+| `figures/` | manuscript-ready assembled figure files; the `.jpg`/`.pdf` are tracked, the editable Inkscape `.svg` sources are not |
 | `draft/` | manuscript source (not tracked in this public repo) |
 | `notebooks/` | the author's personal scratch/exploration notebooks — not part of the reproducibility pipeline, not tracked in this public repo |
 

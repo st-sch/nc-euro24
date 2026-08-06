@@ -18,7 +18,13 @@ data). This is not a rewrite — it's a cleanup.
 
 - **Never read or modify `data/`, `data_zenodo/`, or `figures/` contents.**
   These are off-limits for context (too large / not meant for the assistant
-  to inspect), even though notebooks read from and write to them.
+  to inspect) — `data/` and `data_zenodo/` are read from and written to by
+  notebooks; `figures/` isn't touched by any notebook at all (it's the
+  manuscript's manually-assembled final figures, `.jpg`/`.pdf` tracked,
+  Inkscape `.svg` sources not) but is off-limits for the same reason.
+  Listing a directory (filenames only, e.g. `ls data/metadata/`) is fine
+  and used throughout this file — the line is about not opening a file and
+  reading the values inside it.
 - **Outputs must not change.** Every plot in `plots/`, every table (markdown
   tables embedded in notebook cells, files under `data/*` written by
   notebooks), and every printed number must be identical before/after a
@@ -28,13 +34,13 @@ data). This is not a rewrite — it's a cleanup.
 - **Don't touch `notebooks/`** — this is the author's gitignored scratch
   archive of exploratory work, not part of the paper's reproducibility
   pipeline.
-- **`data.zip` stays untracked** (already gitignored). Never `git add -A`;
-  stage files explicitly.
+- **`data.zip` stays untracked** (gitignored). Never `git add -A`; stage
+  files explicitly.
 - Don't restructure which notebook produces which figure/table, don't rename
   notebook files, don't change the `data/`→`plots/` directory layout. The
   pipeline shape stays; only the code inside each notebook gets cleaner.
-- All cleanup work happens on the `cleanup/notebook-readability` branch, one
-  notebook at a time, never directly on `main`.
+- All cleanup work happens on the `1-cleanup` branch, one notebook at a
+  time, never directly on `main`.
 
 ## Repo map
 
@@ -55,13 +61,14 @@ data). This is not a rewrite — it's a cleanup.
 | `12_figs10.ipynb` | Fig S10 (recurrent vs. random contact schematic) |
 | `13_fig5_figs11_tabs9_tabs10.ipynb` | Fig 5, S11, Table S9, S10 (small-worldness) |
 | `14_fig6_figs12_figs13.ipynb` | Fig 6, S12, S13 (nationwide POI clustering) |
-| `15_data_zenodo.ipynb` | exports data for the Zenodo deposit (gitignored, needs live DB) |
+| `15_data_zenodo.ipynb` | exports data for the Zenodo deposit → `data_zenodo/` (gitignored; no DB dependency, see "Environment" below) |
 | `plots/`, `data/`, `data_zenodo/`, `figures/` | outputs — do not touch contents |
 
-This mapping was reconstructed from filenames + notebook section headers;
-the checked-in `README.md` predates the current file-numbering scheme and is
-out of date — updating it is in scope, but only to correct facts, not to
-change the structure it describes.
+This mapping was reconstructed from filenames + notebook section headers.
+`README.md` has since been rewritten to match and is kept in sync as
+notebooks change — the one deliberate exception is the filename-vs-caption
+table numbering below, which stays documented as a discrepancy rather than
+silently corrected.
 
 ## Known discrepancy: table numbering in filenames vs. current draft
 
@@ -207,35 +214,61 @@ as a map of what each notebook expects, not a verified schema dump.
 
 | file | columns used in code | writer | readers |
 |---|---|---|---|
-| `data/metadata/panel_data.csv` | `city`, `ndids` | 00 | 06, 07 |
-| `data/metadata/panel_data_germany.csv` | `day`, `ndid_1`, `ndid_2`, `pdid_1`, `pdid_2` | 00 | 07 |
-| `data/metadata/stadium_data.csv` | `city`, `area_id`, `capacity`, `population` | 00 | 06, 07 |
-| `data/metadata/stadname_data.csv` | `area_id`, `area_name` | 00 | none currently — the `aid2name`/`aid2city`-from-this-file code path was dead in 03/07/09 (removed in cleanup); `aid2city` there is built from a hardcoded dict instead |
-| `data/metadata/data_pingfreq.csv` | `city`, `ndids` (renamed `ndids_wo_inactive`), `npings` | 00 | 06, 07 |
-| `data/metadata/panelstad_data2.csv` | `day`, `area_id`, `ndids` (becomes `ndids_stad` after merge) | 00 | 06, 07 |
-| `data/metadata/event_data.csv` | `day`, `city`, `area_id`, `match`, `is_football`, `capacity` | 00 | 01, 03, 06, 07, 08, 10, 13 |
-| `data/metadata/euro2024_match_data.csv` | `city`, `day`, `hour_match`, `match` | 00 | 01, 08 |
-| `data/metadata/vacation_data.csv` | `city`, `day_start`, `day_end` | 00 | 03, 07 |
-| `data/fig1/ncontacts_cities_{cdef}.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_nonunique_stadium`, `contacts_unique`, `contacts_unique_stadium` | 01 | 06, 07 |
-| `data/fig1/ncontacts_germany_{cdef}.csv` | same minus `city`/`event` | 01 | 03, 07 |
+| `data/metadata/panel_data.csv` | `city`, `ndids` | 00 | 06, 07, 15 |
+| `data/metadata/panel_data_germany.csv` | `day`, `ndid_1`, `ndid_2`, `pdid_1`, `pdid_2` | 00 | 07, 15 |
+| `data/metadata/stadium_data.csv` | `city`, `area_id`, `capacity`, `population` | 00 | 06, 07, 15 |
+| `data/metadata/stadname_data.csv` | `area_id`, `area_name` | 00 | 15 only — the `aid2name`/`aid2city`-from-this-file code path was dead in 03/07/09 (removed in cleanup); `aid2city` there is built from a hardcoded dict instead |
+| `data/metadata/data_pingfreq.csv` | `city`, `ndids` (renamed `ndids_wo_inactive`), `npings` | 00 | 06, 07, 15 |
+| `data/metadata/panelstad_data2.csv` | `day`, `area_id`, `ndids` (becomes `ndids_stad` after merge) | 00 | 06, 07, 15 |
+| `data/metadata/event_data.csv` | `day`, `city`, `area_id`, `match`, `is_football`, `capacity` | 00 | 01, 03, 06, 07, 08, 10, 13, 15 |
+| `data/metadata/euro2024_match_data.csv` | `city`, `day`, `hour_match`, `match` | 00 | 01, 08, 15 |
+| `data/metadata/vacation_data.csv` | `city`, `day_start`, `day_end` | 00 | 03, 07, 15 |
+| `data/fig1/ncontacts_cities_{cdef}.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_nonunique_stadium`, `contacts_unique`, `contacts_unique_stadium` | 01 | 06, 07, 15 |
+| `data/fig1/ncontacts_germany_{cdef}.csv` | same minus `city`/`event` | 01 | 03, 07, 15 |
 | `data/fig1/colocations_{cities,germany}_{cdef}.csv` | `day`, `tl{n}`, `stime`, `dids_x`, `dids_y`, `in_stadium`, `city` (cities file only), `lon`, `lat` — raw co-location pairs, upstream of the `ncontacts_*` aggregates | 01 | 15 (hashes `dids_x`/`dids_y` for public release) |
-| `data/fig1/sensitivity_cities.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_unique`, `to_baseline_nonunique`, `to_baseline_unique` | 01 | 04 |
-| `data/fig1/sensitivity_germany.csv` | same minus `city`/`event` | 01 | 04 |
-| `data/fig3/contacts_cities_stadiums.csv` | `city`, `day`, `stime`, `dids`/`pair`, `in_stadium`, `area_id` (`hour` derived from `stime`) | 01 | 08, 10, 15 |
+| `data/fig1/sensitivity_cities.csv` | `resolution`, `city`, `day`, `event`, `contacts_nonunique`, `contacts_unique`, `to_baseline_nonunique`, `to_baseline_unique` | 01 | 04, 15 |
+| `data/fig1/sensitivity_germany.csv` | same minus `city`/`event` | 01 | 04, 15 |
+| `data/fig3/contacts_cities_stadiums.csv` | `city`, `day`, `stime`, `dids`/`pair`, `in_stadium`, `area_id` (`hour` derived from `stime`; `tl7`/`tt` present but unused by 08/10, dropped for public release) | 01 | 08, 10, 15 |
 | `data/fig3/contacts_cities_stadiums_tmp.csv` | raw pre-pair form: `day`, `stime`, `tl7`, `dids`, `sources`, `lon`, `lat`, `in_stadium`, `area_id`, `city` | 01 (written, then immediately reloaded within the same notebook) | 15 |
-| `data/fig4/contacts_matchdays_osmmapped.csv` | `city`, `germany`, `hour_rel`, `tl`, `tile_id`, plus arbitrary OSM attribute columns | 01 | 09, 15 |
-| `data/fig4/contacts_matchdays_osmpointmapped2.csv` | `city`, `germany`, `hour_rel`, `tl`, `osm_id_point`, `amenity_point`, `service_point`, `shop_point`, `tourism_point` | 01 | 09, 11, 15 |
-| `data/fig4/contacts_matchdays_homework.csv` | `city`, `germany`, `hour_rel`, `tl`, `tile_id`, `is_home`, `is_work` (renamed `home`/`work` downstream) | 01 | 09, 15 |
-| `data/fig4/contact_osm_map_osmid_*.gpkg` | geopackage of contact points/polygons for one illustrative tile (Fig S8 example) | 01 | 11 |
-| `data/fig5/follow_didpairs.csv` | `day`, `stime`, `pair` (`tl7` dropped) | 01 | 13, 15 |
-| `data/fig5/follow_didpairs_cities.csv` | `day`, `city`, `stime`, `pair`, `area_id`, `dhome1`, `dhome2`, `dhometohome` (`lon`/`lat` dropped) | 01 | 13, 15 |
-| `data/fig6/poi_contacts2.csv` | `venue`, `venue_type`, `day`, `stime`, `pair` (`hour` derived) | 01 | 14, 15 |
+| `data/fig4/contacts_matchdays_osmmapped.csv` | `city`, `germany`, `hour_rel`, plus arbitrary OSM attribute columns; `tl`/`tile_id` are explicitly excluded from 09's per-attribute loop (not otherwise used there) but **are** used by 11 (`.tl`, see below) | 01 | 09, 11, 15 |
+| `data/fig4/contacts_matchdays_osmpointmapped2.csv` | `city`, `germany`, `hour_rel`, `osm_id_point`, `amenity_point`, `service_point`, `shop_point`, `tourism_point`; same `tl` caveat as `osmmapped.csv` | 01 | 09, 11, 15 |
+| `data/fig4/contacts_matchdays_homework.csv` | `city`, `germany`, `hour_rel`, `is_home`, `is_work` (renamed `home`/`work` downstream); `tl`/`tile_id` excluded from 09's per-attribute loop, not otherwise used | 01 | 09, 15 |
+| `data/fig4/contact_osm_map_osmid_*.gpkg` | geopackage of contact points/polygons for one illustrative tile (Fig S8 example) | 01 | 11, 15 |
+| `data/fig5/follow_didpairs.csv` | `day`, `stime`, `pair` (`tl7` dropped by 01 already; `lon`/`lat`/`tt` present but unused by 13, dropped for public release) | 01 | 13, 15 |
+| `data/fig5/follow_didpairs_cities.csv` | `day`, `city`, `stime`, `pair`, `area_id`, `dhome1`, `dhome2`, `dhometohome` (`lon`/`lat` present but unused by 13, dropped for public release) | 01 | 13, 15 |
+| `data/fig6/poi_contacts2.csv` | `venue`, `day`, `stime`, `pair` (`hour` derived from `stime`; `venue_type`/`tt` present but not referenced by 14, dropped for public release) | 01 | 14, 15 |
 | `data/fig6/poi_contacts3.csv` | polygon-inclusive alternative to `poi_contacts2.csv` — referenced only in a commented-out line in 01 and 14, effectively unused | 01 (commented out) | none |
 | `data/fig6/fanzone0_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, `osm_id`, `name` | 01 (written, then reloaded) | 15 |
 | `data/fig6/osmnode_contacts.csv` | `amenity`, `service`, `shop`, `tourism`, `day`, `stime`, `dids`, `lon`, `lat`, `tl7` | 01 (written, then reloaded) | 15 |
 | `data/fig6/homework_contacts.csv` | `day`, `stime`, `tl{n}`, `lon`, `lat`, `dids`, `is_home`, `is_work` | 01 (written, then reloaded) | none — not read by 15 |
 | `data/fig6/osmpolygonline_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, plus many OSM feature columns (`cn_poi.*`, duplicate `.1` columns dropped) | 01 (written, then reloaded) | none — not read by 15 |
-| `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (dropped before public release) | 01 | 02, 15 |
+| `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (present but unused by 02, dropped for public release) — exists for 2 days per city (the event day and its non-event baseline exactly 7 days earlier, both rendered as separate Fig S1 panels per the caption) | 01 | 02, 15 (both days) |
+
+**Reproducibility from the public/redacted export:** every column `15_data_zenodo.ipynb` drops or hashes for privacy is, by the above, either not read at all by notebooks 02–14, or read only for grouping/joining (device-ID hashing doesn't change counts, distances, or classifications). The one exception is `11_figs8.ipynb`: four bare-display cells (`set(data_osm2[...].tl)` and similar) use the dropped `tl` column purely to let the *original author* discover which tile ID to hardcode into `tile_c` later — those specific cells error out if run against the redacted export, but the notebook's actual saved output (the worked reverse-geocoding example) doesn't depend on them, since the hardcoded `tile_c` values are already in the notebook. Net effect: notebooks 02, 03, 04, 06, 07, 08, 09, 10, 13, 14 (plus the no-data-dependency 05, 12) reproduce byte-identical output from the public export alone; 11 does too, provided a reader skips those four inspection cells (or just treats their `AttributeError` as expected and moves on to the next cell).
+
+## Preparing a Zenodo re-upload
+
+`data_zenodo/`'s contents get uploaded to Zenodo under the name `data/` (see
+"Environment" and `data/README.md`). Before zipping: re-run
+`15_data_zenodo.ipynb` so `data_zenodo/` reflects its current code, and
+check for stray files it doesn't produce (`find data_zenodo -type f | wc -l`
+should match the count of files the notebook's `to_csv`/`copyfile` calls
+account for — see the "Data files" table above for what's expected).
+
+Zip it from outside the repo, after copying `data_zenodo/` out and renaming
+it to `data/` (so the archive's top-level folder is named `data/`), and
+exclude macOS junk explicitly rather than relying on it not being there:
+
+```bash
+cp -R data_zenodo /path/to/somewhere/data
+cd /path/to/somewhere
+zip -r data.zip data -x '*.DS_Store'
+```
+
+`-x '*.DS_Store'` matters — a `.DS_Store` has shown up inside `data_zenodo/`
+before (from just having Finder open on it), and it'll otherwise get zipped
+in. Using the command-line `zip` here (rather than Finder's "Compress")
+also avoids the `__MACOSX/` junk folder that a Finder-created zip can carry.
 
 ## Environment
 
@@ -378,15 +411,32 @@ on the CSV already on disk, and is testable exactly like notebooks 02–14.
 - **Every code cell gets a one-line leading `#` comment** stating what it
   does, if it doesn't already start with one. Markdown section headers
   don't substitute for this — it's per-cell, not per-section.
-- **Clear stored cell outputs** (`jupyter nbconvert --clear-output
-  --inplace <notebook>`) before the user commits, for any notebook that's
-  fully reproducible from `data/` (02–14, 15) — a reader can always rerun
-  it to see results again, and clean diffs are worth more than stale
-  embedded output.
+- **Clear stored cell outputs *and* cell metadata** before the user commits,
+  for any notebook that's fully reproducible from `data/` (02–14, 15) — a
+  reader can always rerun it to see results again, and clean diffs are
+  worth more than stale embedded output:
+  ```bash
+  jupyter nbconvert --clear-output --to notebook --inplace \
+    --ClearMetadataPreprocessor.enabled=True \
+    --ClearMetadataPreprocessor.clear_notebook_metadata=False \
+    <notebook>.ipynb
+  ```
+  Plain `--clear-output` alone clears `outputs`/`execution_count` but
+  leaves each cell's `metadata.execution` block (wall-clock
+  `iopub.execute_input`/`shell.execute_reply` timestamps from the last
+  run) behind — that block changes on every re-execution regardless of
+  whether anything meaningful changed, so it shows up as pure noise in
+  every future diff if left in. `clear_notebook_metadata=False` is
+  required — leave it at the default (`True`) and it also wipes the
+  notebook-level `kernelspec`/`language_info`, which you want to keep (the
+  kernel a reader should use to open the file).
 - **Exception: `00_metadata.ipynb` and `01_data.ipynb`.** Their DB-derived
   cell outputs can never be regenerated (the DB is dead) — clearing them
   would permanently destroy information. Do not clear outputs there without
   explicitly checking with the user first when we get to those notebooks.
+  (Clearing just the cell *metadata* — not outputs — is fine there too,
+  once we get to them; it's the same non-destructive, output-preserving
+  operation.)
 - Do this as the last step, after verification is already done — it's a
   metadata-only change (comments, stored outputs) that can't affect
   computed results, so it doesn't need its own re-execute-and-diff pass,

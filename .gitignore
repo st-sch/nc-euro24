@@ -10,7 +10,8 @@
 # raw data (too big for Github)
 data/*
 !data/README.md
-data_zenodo/*
+data_zenodo/
+data.zip
 
 # dirty notebooks
 notebooks/
