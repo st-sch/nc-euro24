@@ -14,6 +14,16 @@ Current task: readability cleanup of the notebooks (structure, naming, dead
 code, duplication) with **zero change to any output** (plots, tables, saved
 data). This is not a rewrite — it's a cleanup.
 
+One established exception to "zero change to any output": cleanup can
+surface a genuine bug (code no longer matches what actually produced an
+existing output, or a real computational error). When it does, the fix
+never happens silently — it's flagged to the user as a question, and only
+implemented for real (with output changes) once the user explicitly
+confirms and directs it. Each such correction gets its own named section
+below recording what was wrong, the fix, the magnitude of the effect, and
+exactly what got regenerated — see "Corrected: Germany-wide
+`contacts_unique`..." for the pattern to follow if this happens again.
+
 ## Hard rules
 
 - **Never read or modify `data/`, `data_zenodo/`, or `figures/` contents.**
@@ -97,6 +107,44 @@ gets reconciled deliberately (by the user, against whatever the actual
 submitted numbering ends up being) rather than silently baked into
 anyone's mental model. Re-check this against `draft/si.tex` if the
 manuscript is revised again.
+
+## Corrected: Germany-wide `contacts_unique` was double-counting same-day pairs
+
+`01_data.ipynb`'s Germany-scope "unique pairs" count (feeding
+`ncontacts_germany_{cdef}.csv` and, downstream, `sensitivity_germany.csv`)
+used to dedupe only on `tl{n}`/`stime`, not `lon`/`lat`. Since the raw
+ping coordinates aren't tile-quantized, a device pair meeting more than
+once on the same day, at slightly different exact coordinates within the
+same tile, was counted as multiple "unique" pairs instead of one. The
+host-city version of the same computation already dropped `lon`/`lat`
+(and matched its own on-disk ground truth) — only the Germany-wide version
+had drifted. Fixed by adding `lon`,`lat` to the drop list in both Germany
+cells (mirroring the host-city ones); `data/fig1/ncontacts_germany_*.csv`
+(all 5 resolutions) and `sensitivity_germany.csv` were regenerated for
+real from the already-on-disk `colocations_germany_*.csv` files (no DB
+needed), and the `data_zenodo/` mirrors refreshed to match.
+
+Net effect on Germany-wide `contacts_unique`: **~34% lower** (fairly
+uniform across days/resolutions, not concentrated on event or non-event
+days specifically). Host-city and host-venue numbers are untouched — this
+was a Germany-only bug.
+
+Regenerated as a result: **Fig S4** (`03_fig1_figs3_figs4.ipynb`, Germany
+section), the Germany half of **Table S3** (`04_tabs2_tabs3.ipynb`,
+markdown cells pasted after cell 20/24), and the Germany column of **Fig 2
+and Fig S6** (`07_fig2_figs6_tabs8.ipynb`, plus its underlying
+non-numbered reference table pasted after cell 16). None of these changed
+qualitatively — same event-day peaks/dips in Fig S4 (correlation ≈0.95 to
+the old detrended series), no significance flips in Table S3 (all
+p-values stayed comfortably >0.05 in both the main test and the
+non-MGE-vs-non-MGE null check, at every resolution), and identical row
+order with only the Germany dot column shifting left in Fig 2/S6 (~34%
+lower, ~0.96 correlation to the old values). **Not** touched, because
+they never read Germany-wide `contacts_unique`: Table S2 (host cities
+only), Table S4/`06_figs5_tabs4.ipynb` (city/stadium regression only, no
+Germany term), and the real Table S8 (`08`/`10`'s hourly p-value tables —
+built from `data/fig3/contacts_cities_stadiums.csv`, not
+`ncontacts_germany_*`).
 
 ## Nomenclature
 
@@ -352,6 +400,27 @@ small integers instead of strings (CPython hashes small ints to
 themselves, so `set()` order over them never varies) — same code shape,
 different risk depending on the element type.
 
+The same issue also hits `set()`/`dict` keyed on `datetime.date` (or
+`datetime`) objects, not just `str`/`bytes` — confirmed by checking
+directly: `hash(date(2024,7,5))` returns a different value every Python
+process (`date.__hash__` is computed from the object's packed byte-state,
+which rides the same per-process hash randomization as `str`/`bytes`).
+`03_fig1_figs3_figs4.ipynb`'s `ax.set_xticks(list(set(cities_wd_baseline.day)))`
+(and the `germany_wd_baseline`/`germany_baseline` equivalents) hits this:
+re-running the notebook draws the x-axis tick marks and date labels in a
+different order every time. Confirmed harmless here specifically because
+tick marks/labels are opaque and non-overlapping — a different draw order
+produces byte-different PDF content streams (the tick-drawing commands
+reordered, plus an occasional redundant no-op line-width reset depending
+on where the reordering lands) but a pixel-identical JPG. Verified by
+decompressing both PDFs' content streams and diffing as a multiset of
+lines rather than positionally — same lines, same counts (modulo that one
+harmless redundant state reset), just shuffled. Don't assume this
+generalizes to every `set()`-of-dates case, though: it's only harmless
+because these specific elements don't overlap or blend — the same pattern
+with semi-transparent fill regions (see `set(vac_data.city)` above) does
+change pixels.
+
 `sns.lineplot(...)` on *unaggregated* data also draws a bootstrapped
 confidence-interval band by default (`errorbar=('ci', 95)`, no `errorbar=`
 override) — another unseeded-randomness source, confirmed the same way in
@@ -362,6 +431,22 @@ different image hashes for that one plot). Contrast with a `lineplot`/
 fully deterministic. When a saved figure differs and the plotting call is
 a seaborn line/strip/violin/swarm plot, check whether it's the
 jitter-points or the CI-band case before assuming a regression.
+
+A file with raw `lon`/`lat` float columns that just pass through a
+`read_csv` → merge/concat → `to_csv` round trip (no arithmetic on them) can
+still differ in the last one or two decimal digits between runs (~1e-14
+absolute, i.e. float64 last-bit noise from serialization, not a real value
+change) — confirmed in `01_data.ipynb`'s Fig 3 table
+(`contacts_cities_stadiums.csv`) by rounding both versions' `lon`/`lat` to
+9 decimals and confirming the two files are then an exact multiset match
+(same rows, same counts, order-independent) even though a raw line-level
+`diff` shows thousands of differing lines. The same self-merge can also
+tie-break rows sharing identical `day`/`stime`/`tl7` in a different order
+between runs (a variant of the string-hash-order issue above, since the
+join is keyed partly on string columns) — check row-multiset equality
+(pandas `value_counts()` on the whole row, after rounding any float
+columns) rather than a positional line diff whenever a file has passthrough
+floats or came out of a many-to-many self-merge.
 
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
@@ -433,10 +518,11 @@ on the CSV already on disk, and is testable exactly like notebooks 02–14.
 - **Exception: `00_metadata.ipynb` and `01_data.ipynb`.** Their DB-derived
   cell outputs can never be regenerated (the DB is dead) — clearing them
   would permanently destroy information. Do not clear outputs there without
-  explicitly checking with the user first when we get to those notebooks.
-  (Clearing just the cell *metadata* — not outputs — is fine there too,
-  once we get to them; it's the same non-destructive, output-preserving
-  operation.)
+  explicitly checking with the user first. `01_data.ipynb` is done as of
+  this cleanup pass — it turned out to have no stored outputs at all to
+  begin with (nothing to preserve or destroy either way), so only its cell
+  *metadata* was cleared, same as every other notebook. `00_metadata.ipynb`
+  is still pending and needs the real check once we get to it.
 - Do this as the last step, after verification is already done — it's a
   metadata-only change (comments, stored outputs) that can't affect
   computed results, so it doesn't need its own re-execute-and-diff pass,
