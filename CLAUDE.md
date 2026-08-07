@@ -448,6 +448,23 @@ join is keyed partly on string columns) — check row-multiset equality
 columns) rather than a positional line diff whenever a file has passthrough
 floats or came out of a many-to-many self-merge.
 
+A file that's the direct output of `DataFrame.to_csv()` with no arithmetic
+involved at all can still fail a raw byte-diff purely on line endings —
+confirmed while verifying `00_metadata.ipynb`'s literal-only tables
+(`stadium_data.csv`, `event_data.csv`, `euro2024_match_data.csv`: hardcoded
+Python lists, no DB, no randomness). The on-disk versions of those 3 files
+are CRLF; re-running the exact same code (both the cleaned-up version and,
+checked directly, the original pre-cleanup version too) in this environment
+writes LF. This isn't a code difference or environment drift introduced by
+cleanup — it's just how these particular files happened to get written
+originally (probably a different pandas version or OS at the time), and
+it's orthogonal to `to_csv`'s actual argument/dtype handling. Confirmed via
+`pandas.DataFrame.equals()` after `read_csv` on both sides (line endings are
+invisible to `read_csv`) rather than a byte or line diff. Only 2 of the 9
+files in `data/metadata/` are LF (`panel_data_germany.csv`,
+`vacation_data.csv`) — the rest are CRLF — so don't assume a whole
+directory shares one convention; check per file.
+
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
 tells you *that* something changed, not *what* — and the original is
@@ -518,11 +535,11 @@ on the CSV already on disk, and is testable exactly like notebooks 02–14.
 - **Exception: `00_metadata.ipynb` and `01_data.ipynb`.** Their DB-derived
   cell outputs can never be regenerated (the DB is dead) — clearing them
   would permanently destroy information. Do not clear outputs there without
-  explicitly checking with the user first. `01_data.ipynb` is done as of
-  this cleanup pass — it turned out to have no stored outputs at all to
-  begin with (nothing to preserve or destroy either way), so only its cell
-  *metadata* was cleared, same as every other notebook. `00_metadata.ipynb`
-  is still pending and needs the real check once we get to it.
+  explicitly checking with the user first. Both are done as of this cleanup
+  pass — neither turned out to have any stored outputs at all to begin with
+  (nothing to preserve or destroy either way, confirmed by inspecting each
+  pre-edit backup before touching it), so only cell *metadata* was cleared
+  for each, same as every other notebook.
 - Do this as the last step, after verification is already done — it's a
   metadata-only change (comments, stored outputs) that can't affect
   computed results, so it doesn't need its own re-execute-and-diff pass,
