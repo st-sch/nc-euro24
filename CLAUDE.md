@@ -26,9 +26,9 @@ exactly what got regenerated — see "Corrected: Germany-wide
 
 ## Hard rules
 
-- **Never read or modify `data/`, `data_zenodo/`, or `figures/` contents.**
+- **Never read or modify `data/`, `zenodo/data/`, or `figures/` contents.**
   These are off-limits for context (too large / not meant for the assistant
-  to inspect) — `data/` and `data_zenodo/` are read from and written to by
+  to inspect) — `data/` and `zenodo/data/` are read from and written to by
   notebooks; `figures/` isn't touched by any notebook at all (it's the
   manuscript's manually-assembled final figures, `.jpg`/`.pdf` tracked,
   Inkscape `.svg` sources not) but is off-limits for the same reason.
@@ -44,8 +44,9 @@ exactly what got regenerated — see "Corrected: Germany-wide
 - **Don't touch `notebooks/`** — this is the author's gitignored scratch
   archive of exploratory work, not part of the paper's reproducibility
   pipeline.
-- **`data.zip` stays untracked** (gitignored). Never `git add -A`; stage
-  files explicitly.
+- **`zenodo/` stays untracked** (gitignored) — it holds the public data
+  export (`zenodo/data/`) and the zip built from it (`zenodo/data.zip`).
+  Never `git add -A`; stage files explicitly.
 - Don't restructure which notebook produces which figure/table, don't rename
   notebook files, don't change the `data/`→`plots/` directory layout. The
   pipeline shape stays; only the code inside each notebook gets cleaner.
@@ -71,8 +72,8 @@ exactly what got regenerated — see "Corrected: Germany-wide
 | `12_figs10.ipynb` | Fig S10 (recurrent vs. random contact schematic) |
 | `13_fig5_figs11_tabs9_tabs10.ipynb` | Fig 5, S11, Table S9, S10 (small-worldness) |
 | `14_fig6_figs12_figs13.ipynb` | Fig 6, S12, S13 (nationwide POI clustering) |
-| `15_data_zenodo.ipynb` | exports data for the Zenodo deposit → `data_zenodo/` (gitignored; no DB dependency, see "Environment" below) |
-| `plots/`, `data/`, `data_zenodo/`, `figures/` | outputs — do not touch contents |
+| `15_data_zenodo.ipynb` | exports data for the Zenodo deposit → `zenodo/data/` (gitignored; no DB dependency, see "Environment" below) |
+| `plots/`, `data/`, `zenodo/data/`, `figures/` | outputs — do not touch contents |
 
 This mapping was reconstructed from filenames + notebook section headers.
 `README.md` has since been rewritten to match and is kept in sync as
@@ -296,27 +297,30 @@ as a map of what each notebook expects, not a verified schema dump.
 
 ## Preparing a Zenodo re-upload
 
-`data_zenodo/`'s contents get uploaded to Zenodo under the name `data/` (see
+`zenodo/data/`'s contents get uploaded to Zenodo under the name `data/` (see
 "Environment" and `data/README.md`). Before zipping: re-run
-`15_data_zenodo.ipynb` so `data_zenodo/` reflects its current code, and
-check for stray files it doesn't produce (`find data_zenodo -type f | wc -l`
+`15_data_zenodo.ipynb` so `zenodo/data/` reflects its current code, and
+check for stray files it doesn't produce (`find zenodo/data -type f | wc -l`
 should match the count of files the notebook's `to_csv`/`copyfile` calls
 account for — see the "Data files" table above for what's expected).
 
-Zip it from outside the repo, after copying `data_zenodo/` out and renaming
-it to `data/` (so the archive's top-level folder is named `data/`), and
-exclude macOS junk explicitly rather than relying on it not being there:
+Zip it from inside `zenodo/` — since `zenodo/data/` already sits one level
+above where the archive's top-level folder needs to be, no copying out of
+the repo or renaming is needed (unlike the old `data_zenodo/` layout):
 
 ```bash
-cp -R data_zenodo /path/to/somewhere/data
-cd /path/to/somewhere
+cd zenodo
 zip -r data.zip data -x '*.DS_Store'
 ```
 
-`-x '*.DS_Store'` matters — a `.DS_Store` has shown up inside `data_zenodo/`
+`-x '*.DS_Store'` matters — a `.DS_Store` has shown up inside `zenodo/data/`
 before (from just having Finder open on it), and it'll otherwise get zipped
 in. Using the command-line `zip` here (rather than Finder's "Compress")
-also avoids the `__MACOSX/` junk folder that a Finder-created zip can carry.
+also avoids the `__MACOSX/` junk folder a Finder-created zip can carry, and
+avoids mojibake in non-ASCII filenames (`Köln` etc.) that Finder's zip has
+mangled before. After zipping, sanity-check with `unzip -l zenodo/data.zip`:
+top-level folder should be `data/`, no `__MACOSX`/`.DS_Store` entries,
+non-ASCII filenames intact.
 
 ## Environment
 
@@ -326,8 +330,8 @@ also avoids the `__MACOSX/` junk folder that a Finder-created zip can carry.
   never be re-executed again, by anyone. `.env` still holds the (now-dead)
   `DB_USR`/`DB_PWD` vars; ignore them.
 - `15_data_zenodo.ipynb` has **no DB dependency at all** — it only reads
-  CSVs from `data/` and writes to `data_zenodo/`. Treat it exactly like
-  02–14 for verification purposes (diff target is `data_zenodo/` instead
+  CSVs from `data/` and writes to `zenodo/data/`. Treat it exactly like
+  02–14 for verification purposes (diff target is `zenodo/data/` instead
   of `plots/`).
 - Notebooks 02–14 only read pre-processed CSVs/files already sitting in
   `data/` (written by 00/01 back when the DB existed) — fully
@@ -338,7 +342,7 @@ also avoids the `__MACOSX/` junk folder that a Finder-created zip can carry.
 For notebooks 02–14 and 15 (no DB dependency):
 
 1. Before editing: note current outputs — plot file hashes in the relevant
-   `plots/<figX>/` subfolder (or `data_zenodo/` for notebook 15), and any
+   `plots/<figX>/` subfolder (or `zenodo/data/` for notebook 15), and any
    markdown tables / printed values in the notebook's existing cell outputs.
 2. Clean up the code.
 3. Re-execute the full notebook headlessly (`jupyter nbconvert --to
@@ -480,7 +484,9 @@ see e.g. `04_tabs2_tabs3.ipynb`), so the pre-edit `.ipynb` is itself a
 ground-truth artifact to diff cell outputs against, the same way a
 pre-edit plot file is.
 
-For `00_metadata.ipynb` and `01_data.ipynb` (DB partially gone):
+For `00_metadata.ipynb` and `01_data.ipynb` (DB partially gone) — both are
+done as of this cleanup pass; kept here as reference for the methodology
+used, in case similar DB-segment-aware cleanup is ever needed again:
 
 Both notebooks are structured in repeating segments: **DB query → save to
 `data/...` → (often) immediately reload that same file from disk → further
@@ -506,7 +512,6 @@ on the CSV already on disk, and is testable exactly like notebooks 02–14.
   up freely regardless of position — safe by inspection.
 - When in doubt whether a cell is still inside a DB segment, ask rather
   than guess.
-- Do these two last, and flag anything borderline instead of proceeding.
 
 ## Before handing a notebook off for commit
 
