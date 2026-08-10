@@ -10,19 +10,30 @@ text) and [`draft/si.tex`](draft/si.tex) (SI). Read these for scientific
 context before touching analysis code — variable/column names in the
 notebooks often map directly to symbols in the paper (e.g. `c_{w,t}^i`).
 
-Current task: readability cleanup of the notebooks (structure, naming, dead
-code, duplication) with **zero change to any output** (plots, tables, saved
-data). This is not a rewrite — it's a cleanup.
+Initial task (now complete): readability cleanup of every notebook (`00`
+through `15`) — structure, naming, dead code, duplication — with **zero
+change to any output** (plots, tables, saved data). Each notebook was
+cleaned, re-executed, diffed against its pre-edit outputs (accounting for
+the documented non-determinism sources below), and committed one at a
+time on the `1-cleanup` branch.
 
-One established exception to "zero change to any output": cleanup can
-surface a genuine bug (code no longer matches what actually produced an
-existing output, or a real computational error). When it does, the fix
-never happens silently — it's flagged to the user as a question, and only
-implemented for real (with output changes) once the user explicitly
-confirms and directs it. Each such correction gets its own named section
-below recording what was wrong, the fix, the magnitude of the effect, and
-exactly what got regenerated — see "Corrected: Germany-wide
-`contacts_unique`..." for the pattern to follow if this happens again.
+Work since then has moved to direct, user-requested changes rather than
+pure cleanup: preparing the Zenodo data submission (`zenodo/data.zip`,
+folder rename, umlaut-safe filenames), and analysis/figure work driven by
+collaborator feedback on the manuscript draft (the contact-duration
+analysis added to `13`, the ratio column added to Fig 2, the Fig 4/Fig 6
+style harmonization). These changes deliberately *do* alter outputs — that
+is the point of the request — but the same underlying discipline still
+applies: implement exactly what was asked (nothing extra slipped in),
+verify what actually changed after every edit (which cells, which files,
+confirmed via diff — not assumed), and flag anything surprising (a bug,
+an unexpected side effect, documentation that's gone stale) as a question
+rather than resolving it silently. Two such things got their own named
+section below once confirmed and acted on: see "Corrected: Germany-wide
+`contacts_unique`..." (a genuine computational bug, fixed only after
+explicit user sign-off) and "Known issue: \"day − 7\" baseline..." (a
+methodological quirk, flagged and locally worked around, but not silently
+fixed anywhere else) for the pattern to follow if either happens again.
 
 ## Hard rules
 
@@ -147,6 +158,33 @@ Germany term), and the real Table S8 (`08`/`10`'s hourly p-value tables —
 built from `data/fig3/contacts_cities_stadiums.csv`, not
 `ncontacts_germany_*`).
 
+## Known issue: "day − 7" baseline can collide with a different real MGE
+
+Several notebooks (`03`, `07`, `08`, `13`) build a non-event baseline day by
+shifting each MGE's day back 7 days (same weekday, no event — or so the
+assumption goes). Building the in-stadium contact-duration comparison in
+`13_fig5_figs11_tabs9_tabs10.ipynb` surfaced a real hole in that assumption:
+when MGEs cluster densely in the same city within a week (a multi-night
+residency like Rammstein's 5 nights in Gelsenkirchen, or back-to-back EURO
+2024 matches), the shifted baseline day can itself land on a *different*
+real MGE day. Concretely, for the host-city event table: 34 of 190 baseline
+days (18%) collide with a different real event this way — e.g. Gelsenkirchen's
+Aug 3 BLiga match's baseline (July 27) is itself a Rammstein concert night.
+Confirmed directly: before filtering these out, ~19% of "in-stadium"
+pair-day instances in the new duration analysis were sitting on a
+supposedly non-event baseline day that was actually a different concert
+night; after filtering, that dropped to noise level (3 instances).
+
+This is a property of the shared `day - 7` convention itself, not a bug
+introduced by any one notebook — and it wasn't silently fixed anywhere.
+`13`'s new duration cells build their own filtered `match_base_clean`
+(excluding any shifted day that coincides with a different real MGE) for
+that specific comparison, since in-stadium contacts turned out to be far
+more sensitive to it than the pre-existing home-to-home-distance analysis
+in the same notebook. Nothing about `03`, `07`, `08`'s existing outputs
+was touched — this is flagged here in case it's ever worth rechecking there
+too, per the "flag as a question, never a silent fix" rule above.
+
 ## Nomenclature
 
 Short names recur across notebooks with consistent meaning. Preferred
@@ -216,20 +254,41 @@ notebook by notebook:
   each unsaved, then combined into the saved Fig S4 — template for adding a
   third baseline variant.
 - **Fig 2 vs. Fig S6** (`07_fig2_figs6_tabs8.ipynb`): both are `sns.PairGrid`
-  dot plots of `to_plot2` with `y_vars=["event"]`. Fig 2 uses
-  `x_vars=['ncontacts_1','ncontacts_3']` (host city, Germany; linear axes,
-  `titles_top = ['host city', 'Germany']`, `aspect=.1`). Fig S6 uses
-  `x_vars=['ncontacts_2','ncontacts_1','ncontacts_3']` — host venue
-  (`ncontacts_2`) added as the first column — with `ax.set_xscale('log')`
-  per axis, different `xmin`/`xmax` padding (`.5x`/`1.5x` instead of
-  `-5`/`+5`), `aspect=.15`, and a 3-element `titles`/`titles_top`. Adding a
-  column to Fig 2 is "copy S6's `x_vars`/`titles`/`titles_top`/loop body
-  in"; decide there whether to also adopt S6's log scale, since it's
-  presumably there because venue-level contacts span a much wider range.
+  dot plots with `y_vars=["event"]`. Fig 2 uses `x_vars=['ncontacts_1',
+  'ncontacts_3']` (host city, Germany; linear axes, `titles_top = ['host
+  city', 'Germany']`, `aspect=.1`), plus a third `x_vars` entry, `ratio`
+  (host-city/Germany relative increase, its own `to_plot3` copy of
+  `to_plot2` so the reference table above stays untouched, its own
+  `xlim`/`aspect=.15`/dashed reference line at 1, since it's a different
+  unit from the other two — a collaborator-requested addition, in new
+  cells right after the original 2-column version rather than replacing
+  it). Fig S6 uses `x_vars=['ncontacts_2','ncontacts_1','ncontacts_3']` —
+  host venue (`ncontacts_2`) added as the first column — with
+  `ax.set_xscale('log')` per axis, different `xmin`/`xmax` padding
+  (`.5x`/`1.5x` instead of `-5`/`+5`), `aspect=.15`, and a 3-element
+  `titles`/`titles_top`. Adding a column to either is "copy the sibling's
+  `x_vars`/`titles`/`titles_top`/loop body in"; decide there whether to
+  also adopt S6's log scale, since it's presumably there because
+  venue-level contacts span a much wider range.
 - **Fig 4 vs. Fig S9** (`09_fig4_figs9_tabs8.ipynb`): Fig 4 panel A is the
   clustermap; Fig S9 is a per-feature (not per-cluster-aggregate) barplot
   breakdown — a finer-grained sibling rather than a column-superset one,
-  but same "check the SI version first" logic applies.
+  but same "check the SI version first" logic applies. Fig 4 panel A's
+  clustermap is also now a style sibling of **Fig 6 panel A**
+  (`14_fig6_figs12_figs13.ipynb`) rather than just a same-notebook one —
+  both use the same "move the colorbar to a horizontal axes below the
+  matrix" trick (Fig 4's version computes the position from
+  `g.ax_heatmap.get_position()` rather than Fig 6's hardcoded figure
+  fractions, since the two clustermaps have different `figsize`/
+  `dendrogram_ratio`). Both also share the axis label `'contact setting'`
+  (renamed from `'OSM map feature'` in both, plus Fig S9's x-axis) and the
+  same red/green/blue `husl_palette(3)` cluster-color convention; Fig 4's
+  three cluster labels are `'public venues & stadium'`, `'home & urban
+  amenities'`, `'commuting'` (set once in `clcm2label`, propagates to
+  panels B–D's titles and Fig S9's shaded-region labels), analogous to Fig
+  6's `cl_labels = ['socializing', 'shopping', 'routine']`. If either
+  clustermap's style changes again, check the other for whether it should
+  follow.
 - **Fig 3/S7 "_line"/"_simple" variants** (`08_fig3_tabs7.ipynb`,
   `10_figs7_tabs7.ipynb`): the saved-but-unused alternate visualizations
   (violin+stick, line plot) sitting next to the actual figure are earlier
@@ -241,13 +300,28 @@ notebook by notebook:
   `dist_cmp[dist_cmp.city=='Gelsenkirchen']` filter. **Adding a third scope**
   (e.g. a different single city) means copying that whole section and
   swapping the filter — every cell's comment already says "(10 cities)" or
-  "(Gelsenkirchen)" to make the parallel obvious.
-- **Fig 6 panel B and its stacked-subplot alternate**
+  "(Gelsenkirchen)" to make the parallel obvious. The same notebook also
+  has an experimental contact-duration analysis tacked onto the end of
+  each scope's section (collaborator feedback on contact duration, not yet
+  decided whether it's part of a published figure): a plain event-vs-
+  non-event duration histogram, a by-recurrence breakdown (reusing
+  `dist_cmp`'s existing `dur`/`stability` columns, previously only used as
+  scatter-dot size), and an in-stadium-vs-host-city comparison (a
+  different data source, `data/fig3/contacts_cities_stadiums.csv` — see
+  "Known issue: baseline-day collisions" below for why it builds its own
+  `match_base_clean` instead of reusing `match_base`). Originally
+  prototyped as a standalone notebook (`16_contact_duration.ipynb`, since
+  deleted once folded in here) before the user decided it belonged in `13`
+  instead — "even if the plot doesn't end up in the paper, we do the same
+  elsewhere."
+- **Fig 6 panel B and its combined-axes alternate**
   (`14_fig6_figs12_figs13.ipynb`): same `changes`/`for_heatmap9` data, two
-  different layouts — one combined-axes plot (saved) and one 3-row
-  stacked-subplot version (unsaved, `plt.savefig` calls commented out).
-  Template if asked to switch which layout is the saved one, or to add a
-  new cluster/row to the stacked version.
+  different layouts — a 3-row stacked-subplot version (saved, one row per
+  cluster) and a single combined-axes plot (unsaved alternate,
+  `plt.savefig` calls commented out). These two swapped roles once already
+  (the combined-axes version used to be the saved one) — if asked to swap
+  again or to add a new cluster/row, edit whichever cell is currently
+  saved and mirror the change into the other.
 - **`06_figs5_tabs4.ipynb`** ("## for cities" vs "## for stadiums"): the
   same OLS-regression-and-scatter procedure run twice, once per scope, each
   producing its own Fig S5 panel and Table S4 exponents — template for
@@ -291,7 +365,7 @@ as a map of what each notebook expects, not a verified schema dump.
 | `data/fig6/osmnode_contacts.csv` | `amenity`, `service`, `shop`, `tourism`, `day`, `stime`, `dids`, `lon`, `lat`, `tl7` | 01 (written, then reloaded) | 15 |
 | `data/fig6/homework_contacts.csv` | `day`, `stime`, `tl{n}`, `lon`, `lat`, `dids`, `is_home`, `is_work` | 01 (written, then reloaded) | none — not read by 15 |
 | `data/fig6/osmpolygonline_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, plus many OSM feature columns (`cn_poi.*`, duplicate `.1` columns dropped) | 01 (written, then reloaded) | none — not read by 15 |
-| `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (present but unused by 02, dropped for public release) — exists for 2 days per city (the event day and its non-event baseline exactly 7 days earlier, both rendered as separate Fig S1 panels per the caption) | 01 | 02, 15 (both days) |
+| `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (present but unused by 02, dropped for public release) — exists for 2 days per city (the event day and its non-event baseline exactly 7 days earlier, both rendered as separate Fig S1 panels per the caption); city names in the *filename* (not the data) are ASCII-transliterated (`city.lower().replace('ä','ae').replace('ö','oe').replace('ü','ue')` — so `Köln`→`koeln`, `Düsseldorf`→`duesseldorf`) since Zenodo rejects non-ASCII filenames; same convention in `01`, `02`, `15` wherever a city name feeds a path instead of a data value | 01 | 02, 15 (both days) |
 
 **Reproducibility from the public/redacted export:** every column `15_data_zenodo.ipynb` drops or hashes for privacy is, by the above, either not read at all by notebooks 02–14, or read only for grouping/joining (device-ID hashing doesn't change counts, distances, or classifications). The one exception is `11_figs8.ipynb`: four bare-display cells (`set(data_osm2[...].tl)` and similar) use the dropped `tl` column purely to let the *original author* discover which tile ID to hardcode into `tile_c` later — those specific cells error out if run against the redacted export, but the notebook's actual saved output (the worked reverse-geocoding example) doesn't depend on them, since the hardcoded `tile_c` values are already in the notebook. Net effect: notebooks 02, 03, 04, 06, 07, 08, 09, 10, 13, 14 (plus the no-data-dependency 05, 12) reproduce byte-identical output from the public export alone; 11 does too, provided a reader skips those four inspection cells (or just treats their `AttributeError` as expected and moves on to the next cell).
 
@@ -468,6 +542,28 @@ invisible to `read_csv`) rather than a byte or line diff. Only 2 of the 9
 files in `data/metadata/` are LF (`panel_data_germany.csv`,
 `vacation_data.csv`) — the rest are CRLF — so don't assume a whole
 directory shares one convention; check per file.
+
+**Two rendering gotchas that aren't non-determinism** (deterministic, same
+output every run, but easy to get wrong or misread) — found while adding
+the dotted/solid German-match lines to Fig 4 panels B–D
+(`09_fig4_figs9_tabs8.ipynb`):
+- A dashed/dotted matplotlib line (`linestyle=':'`) exported to PDF can
+  change appearance after Inkscape's "ungroup" operation — the dash
+  pattern lives inside nested coordinate transforms that don't survive
+  Inkscape's transform-flattening reliably. Setting `dash_capstyle='round'`
+  fixed one visual symptom (dots rendering as tiny rectangles) but not
+  this one. The robust fix used here: don't use a dashed stroke at all —
+  draw the "dotted" line as plain filled circles at evenly-interpolated
+  points along each segment instead (see `plot_by_germany` in Fig 4
+  panels B–D). Confirmed no `d` (dash-array) operator remains anywhere in
+  that PDF's content stream. If a dashed/dotted line is ever needed again
+  in a figure meant for Inkscape editing, prefer this pattern over
+  `linestyle=':'`/`'--'` from the start.
+- A `Line2D` legend handle with multiple data points (e.g. several `(x,
+  0)` points used to make a legend swatch show a *row* of dots instead of
+  one) still collapses to a single marker unless `numpoints` is passed
+  explicitly to `legend()`/`fig.legend()` — `rcParams['legend.numpoints']`
+  defaults to 1 regardless of how many points the handle actually has.
 
 **Always copy the current output file(s) to the scratchpad before the
 first re-execution of a notebook**, not just a checksum. A checksum only
