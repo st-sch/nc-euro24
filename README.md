@@ -69,16 +69,14 @@ Run in numeric order; a couple of notebooks in the middle only exist to compute 
 | [`04_tabs2_tabs3.ipynb`](04_tabs2_tabs3.ipynb) | Table S2, S3 | MGE vs. non-MGE significance tests, across co-location resolutions |
 | [`05_figs5.ipynb`](05_figs5.ipynb) | Fig S5 (schematic panels) | synthetic lattice-vs-complete-graph illustration; no data dependency |
 | [`06_figs5_tabs4.ipynb`](06_figs5_tabs4.ipynb) | Fig S5 (data panels), Table S4 | fits the sampling-bias scaling model (city & stadium regressions); **the resulting exponents are hardcoded into notebook 07** |
-| [`07_fig2_figs6_tabs8.ipynb`](07_fig2_figs6_tabs8.ipynb) | Fig 2, S6 | bias-corrected contact-rate ranking across MGE types, using the exponents from `06` |
-| [`08_fig3_tabs7.ipynb`](08_fig3_tabs7.ipynb) | Fig 3 | hourly contacts around EURO 2024 matches with German participation |
-| [`09_fig4_figs9_tabs8.ipynb`](09_fig4_figs9_tabs8.ipynb) | Fig 4, S9 | contact-setting clustering, host cities, EURO 2024 German matches |
-| [`10_figs7_tabs7.ipynb`](10_figs7_tabs7.ipynb) | Fig S7 | hourly contacts around a non-football MGE (Rammstein concert by default; swap in the commented-out DoKomi option to reproduce the fair case) |
+| [`07_fig2_figs6.ipynb`](07_fig2_figs6.ipynb) | Fig 2, S6 | bias-corrected contact-rate ranking across MGE types, using the exponents from `06`; no numbered table — `to_plot2`, the per-event reference data underlying Fig 2/S6, stays an internal dataframe rather than a printed/pasted markdown table |
+| [`08_fig3_tabs8.ipynb`](08_fig3_tabs8.ipynb) | Fig 3, Table S8 | hourly contacts around EURO 2024 matches with German participation |
+| [`09_fig4_figs9_tabs9.ipynb`](09_fig4_figs9_tabs9.ipynb) | Fig 4, S9, Table S9 | contact-setting clustering, host cities, EURO 2024 German matches |
+| [`10_figs7_tabs8.ipynb`](10_figs7_tabs8.ipynb) | Fig S7, Table S8 | hourly contacts around a non-football MGE (Rammstein concert by default; swap in the commented-out DoKomi option to reproduce the fair case); shares Table S8 with `08` |
 | [`11_figs8.ipynb`](11_figs8.ipynb) | Fig S8 | worked example of OSM reverse-geocoding for one contact; static plot + interactive map, no saved file |
 | [`12_figs10.ipynb`](12_figs10.ipynb) | Fig S10 | schematic: example recurrent vs. random contact heatmap |
-| [`13_fig5_figs11_tabs9_tabs10.ipynb`](13_fig5_figs11_tabs9_tabs10.ipynb) | Fig 5, S11, Table S9, S10 | recurrent/random contact classification, home-to-home ("small-world") distances, statistical tests; also an experimental contact-duration analysis at the end of each scope's section, not yet confirmed as part of a published figure |
-| [`14_fig6_figs12_figs13.ipynb`](14_fig6_figs12_figs13.ipynb) | Fig 6, S12, S13 | nationwide OSM-point contact clustering, focused on the ESP–GER semifinal (July 5, 2024) |
-
-**Note on table numbering:** the `tabsN` suffixes above name a *notebook*, and were assigned at some point against a version of the manuscript's table numbering — the current `draft/si.tex` numbers some supplementary tables one off from what several filenames suggest (S7 and S8 look swapped between notebooks 07/08/10; S9/S10/S11 look shifted by one in 09/13). The notebook filenames haven't been touched to fix this — see the "Known discrepancy" note in `CLAUDE.md` before trusting a `tabsN` filename as the literal table number in the current draft.
+| [`13_fig5_figs11_tabs10_tabs11_tabs12.ipynb`](13_fig5_figs11_tabs10_tabs11_tabs12.ipynb) | Fig 5, S11, Table S10, S11, S12 | recurrent/random contact classification, home-to-home ("small-world") distances, statistical tests; the contact-duration analysis at the end of each scope's section now includes Table S12 (a by-bin shape test), chosen over an omnibus alternative kept as unlabeled supplementary code |
+| [`14_fig6_figs12_figs13_tabs13.ipynb`](14_fig6_figs12_figs13_tabs13.ipynb) | Fig 6, S12, S13, Table S13 | nationwide OSM-point contact clustering, focused on the ESP–GER semifinal (July 5, 2024); table shifted from S12 to S13 once `13` claimed S12 for its new duration table |
 
 Every one of these notebooks reads only from `data/` — no database, no notebook-to-notebook execution order dependency beyond "06 before 07" (for the hardcoded exponents) and "09/14 before nothing" (their outputs aren't reused elsewhere). Re-running any of them reproduces its plots in `plots/<figX>/` byte-for-byte, with the caveats below.
 
