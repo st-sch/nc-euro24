@@ -28,12 +28,14 @@ applies: implement exactly what was asked (nothing extra slipped in),
 verify what actually changed after every edit (which cells, which files,
 confirmed via diff — not assumed), and flag anything surprising (a bug,
 an unexpected side effect, documentation that's gone stale) as a question
-rather than resolving it silently. Two such things got their own named
-section below once confirmed and acted on: see "Corrected: Germany-wide
-`contacts_unique`..." (a genuine computational bug, fixed only after
-explicit user sign-off) and "Known issue: \"day − 7\" baseline..." (a
-methodological quirk, flagged and locally worked around, but not silently
-fixed anywhere else) for the pattern to follow if either happens again.
+rather than resolving it silently. Three such things have gotten their own
+named section below once confirmed and acted on: see "Corrected: Germany-wide
+`contacts_unique`..." and "Corrected: Fig 5 panel B / Fig S11's \"stacked\"
+histograms weren't actually stacked" (two genuine computational bugs, each
+fixed only after explicit user sign-off) and "Known issue: \"day − 7\"
+baseline..." (a methodological quirk, flagged and locally worked around, but
+not silently fixed anywhere else) for the pattern to follow if this happens
+again.
 
 ## Hard rules
 
@@ -158,32 +160,77 @@ Germany term), and the real Table S8 (`08`/`10`'s hourly p-value tables —
 built from `data/fig3/contacts_cities_stadiums.csv`, not
 `ncontacts_germany_*`).
 
+## Corrected: Fig 5 panel B / Fig S11's "stacked" histograms weren't actually stacked
+
+`13_fig5_figs11_tabs9_tabs10.ipynb`'s Fig 5 panel B and Fig S11 (home-to-home
+distance, recurrent vs. random, event vs. non-event —
+`plots/fig5/stable_random_homehomedist_germany_linear.{jpg,pdf}` and
+`plots/figs11/stable_random_homehomedist_city_linear.{jpg,pdf}`) have used
+`sns.FacetGrid(..., hue="stability").map(sns.histplot, ..., multiple="stack",
+...)` since the original readability-cleanup commit (`9dc86aa`) — i.e. this
+predates all of this session's collaborator-feedback work, and had
+presumably been part of the reviewed/published figures the whole time.
+`FacetGrid.map()` (unlike `map_dataframe()`) calls the plotted function once
+per hue level, passing only that level's subset each time, so
+`multiple="stack"` had no second category to stack against and was silently
+a no-op. What actually rendered was two independent, alpha-blended
+(`alpha=0.75`) bars per bin, not a true stack — confirmed by inspecting the
+rendered `Rectangle` patches directly (both categories' bars started at
+`y0=0` in the same bin, instead of one starting where the other's top ends).
+The visible top of the taller bar in each bin reflected `max(random,
+recurrent)`, not their sum.
+
+Found while adding a new duration-count stacked histogram this session:
+`multiple="stack"` and `multiple="dodge"` produced byte-identical output on
+that new cell — the tell that neither was doing anything — and tracing why
+led straight back to this same pre-existing pattern in Fig 5B/S11, unrelated
+to anything changed this session. Grepped the rest of the repo for
+`multiple=` afterward — no other notebook uses this seaborn parameter, so
+the bug is isolated to these two figures (plus the also-affected, never-yet-
+committed new duration cells, fixed at the same time).
+
+Fixed, with explicit user sign-off, by switching to `grid.map_dataframe()`
+with a single `sns.histplot(data=data, ..., hue='stability', ...,
+multiple='stack', legend=False)` call per facet (so both categories are seen
+together and stacking is real), plus a manually-built legend since hue is no
+longer set on the `FacetGrid` itself. Verified post-fix: bar patches are now
+correctly cumulative (bottom category's top edge == top category's bottom
+edge). Net effect: bar heights in Fig 5B/S11 changed — same qualitative
+story (recurrent contacts cluster at short home-to-home distances, random
+contacts at long distances, on both event and non-event days), but
+different absolute bar heights in the overlap region between categories
+than the pre-fix version.
+
 ## Known issue: "day − 7" baseline can collide with a different real MGE
 
 Several notebooks (`03`, `07`, `08`, `13`) build a non-event baseline day by
 shifting each MGE's day back 7 days (same weekday, no event — or so the
-assumption goes). Building the in-stadium contact-duration comparison in
-`13_fig5_figs11_tabs9_tabs10.ipynb` surfaced a real hole in that assumption:
-when MGEs cluster densely in the same city within a week (a multi-night
-residency like Rammstein's 5 nights in Gelsenkirchen, or back-to-back EURO
-2024 matches), the shifted baseline day can itself land on a *different*
-real MGE day. Concretely, for the host-city event table: 34 of 190 baseline
-days (18%) collide with a different real event this way — e.g. Gelsenkirchen's
-Aug 3 BLiga match's baseline (July 27) is itself a Rammstein concert night.
-Confirmed directly: before filtering these out, ~19% of "in-stadium"
-pair-day instances in the new duration analysis were sitting on a
-supposedly non-event baseline day that was actually a different concert
-night; after filtering, that dropped to noise level (3 instances).
+assumption goes). An in-stadium contact-duration comparison built (and
+later removed, see below) in `13_fig5_figs11_tabs9_tabs10.ipynb` surfaced a
+real hole in that assumption: when MGEs cluster densely in the same city
+within a week (a multi-night residency like Rammstein's 5 nights in
+Gelsenkirchen, or back-to-back EURO 2024 matches), the shifted baseline day
+can itself land on a *different* real MGE day. Concretely, for the
+host-city event table: 34 of 190 baseline days (18%) collide with a
+different real event this way — e.g. Gelsenkirchen's Aug 3 BLiga match's
+baseline (July 27) is itself a Rammstein concert night. Confirmed at the
+time: before filtering these out, ~19% of "in-stadium" pair-day instances
+in that comparison were sitting on a supposedly non-event baseline day
+that was actually a different concert night; after filtering, that
+dropped to noise level (3 instances).
 
 This is a property of the shared `day - 7` convention itself, not a bug
 introduced by any one notebook — and it wasn't silently fixed anywhere.
-`13`'s new duration cells build their own filtered `match_base_clean`
-(excluding any shifted day that coincides with a different real MGE) for
-that specific comparison, since in-stadium contacts turned out to be far
-more sensitive to it than the pre-existing home-to-home-distance analysis
-in the same notebook. Nothing about `03`, `07`, `08`'s existing outputs
-was touched — this is flagged here in case it's ever worth rechecking there
-too, per the "flag as a question, never a silent fix" rule above.
+The in-stadium comparison that surfaced this (which built its own filtered
+`match_base_clean`, excluding any shifted day that coincides with a
+different real MGE) was later removed from `13` entirely — it drew from
+`data/fig3/contacts_cities_stadiums.csv`, the only place in the notebook
+that touched a data source outside `data/fig5/follow_didpairs*.csv`, and
+was dropped for that inconsistency once the rest of the contact-duration
+analysis matured. The `match_base_clean` fix went with it. Nothing about
+`03`, `07`, `08`'s existing outputs was ever touched by this — this stays
+flagged here in case it's ever worth rechecking there too, per the "flag
+as a question, never a silent fix" rule above.
 
 ## Nomenclature
 
@@ -306,11 +353,12 @@ notebook by notebook:
   decided whether it's part of a published figure): a plain event-vs-
   non-event duration histogram, a by-recurrence breakdown (reusing
   `dist_cmp`'s existing `dur`/`stability` columns, previously only used as
-  scatter-dot size), and an in-stadium-vs-host-city comparison (a
-  different data source, `data/fig3/contacts_cities_stadiums.csv` — see
-  "Known issue: baseline-day collisions" below for why it builds its own
-  `match_base_clean` instead of reusing `match_base`). Originally
-  prototyped as a standalone notebook (`16_contact_duration.ipynb`, since
+  scatter-dot size). An earlier in-stadium-vs-host-city comparison (a
+  different data source, `data/fig3/contacts_cities_stadiums.csv`) was
+  later removed for being the only thing in the notebook not sourced from
+  `data/fig5/follow_didpairs*.csv` — see "Known issue: baseline-day
+  collisions" below for the methodological finding it surfaced before
+  being dropped. Originally prototyped as a standalone notebook (`16_contact_duration.ipynb`, since
   deleted once folded in here) before the user decided it belonged in `13`
   instead — "even if the plot doesn't end up in the paper, we do the same
   elsewhere."
