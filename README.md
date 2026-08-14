@@ -14,7 +14,7 @@ One exception: this process also surfaced a genuine bug in the Germany-wide cont
 
 - **The PostgreSQL database this pipeline originally queried no longer exists.** Two notebooks (`00_metadata.ipynb`, `01_data.ipynb`) can never be re-executed from scratch again, by anyone. Everything else — including `15_data_zenodo.ipynb`, which has no DB dependency at all — is fully reproducible from the pre-processed data already in [`data/`](data/).
 - If you're reproducing the paper's figures rather than extending the pipeline, you almost certainly want to **start at notebook `02`**, not `00`.
-- Data is deposited on Zenodo: [10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145). If you don't have repo-internal access to the full dataset, download that deposit and unzip it into [`data/`](data/) — see [`data/README.md`](data/README.md). It's an anonymized export (hashed device IDs, a few internal columns dropped) built by `15_data_zenodo.ipynb`, but it's enough to reproduce every figure and table in notebooks `02`–`14` byte-for-byte (one small caveat for `11`, noted there).
+- Data is deposited on Zenodo: [10.5281/zenodo.19726145](https://doi.org/10.5281/zenodo.19726145). If you don't have repo-internal access to the full dataset, download that deposit and unzip it into [`data/`](data/) — see [`data/README.md`](data/README.md). It's an anonymized export (hashed device IDs, a few internal columns dropped) built by `15_data_zenodo.ipynb`, but it's enough to reproduce every figure and table in notebooks `02`–`14` byte-for-byte (two small caveats, for `11` and `12`, noted there).
 
 ## Setup
 
@@ -74,13 +74,13 @@ Run in numeric order; a couple of notebooks in the middle only exist to compute 
 | [`09_fig4_figs9_tabs9.ipynb`](09_fig4_figs9_tabs9.ipynb) | Fig 4, S9, Table S9 | contact-setting clustering, host cities, EURO 2024 German matches |
 | [`10_figs7_tabs8.ipynb`](10_figs7_tabs8.ipynb) | Fig S7, Table S8 | hourly contacts around a non-football MGE (Rammstein concert by default; swap in the commented-out DoKomi option to reproduce the fair case); shares Table S8 with `08` |
 | [`11_figs8.ipynb`](11_figs8.ipynb) | Fig S8 | worked example of OSM reverse-geocoding for one contact; static plot + interactive map, no saved file |
-| [`12_figs10.ipynb`](12_figs10.ipynb) | Fig S10 | schematic: example recurrent vs. random contact heatmap |
+| [`12_figs10.ipynb`](12_figs10.ipynb) | Fig S10 | schematic: example recurrent vs. random contact heatmap; against the Zenodo export, picks a different (but equally valid) 25 example pairs than the internal dataset — see `data/README.md` |
 | [`13_fig5_figs11_tabs10_tabs11_tabs12.ipynb`](13_fig5_figs11_tabs10_tabs11_tabs12.ipynb) | Fig 5, S11, Table S10, S11, S12 | recurrent/random contact classification, home-to-home ("small-world") distances, statistical tests; the contact-duration analysis at the end of each scope's section now includes Table S12 (a by-bin shape test), chosen over an omnibus alternative kept as unlabeled supplementary code |
 | [`14_fig6_figs12_figs13_tabs13.ipynb`](14_fig6_figs12_figs13_tabs13.ipynb) | Fig 6, S12, S13, Table S13 | nationwide OSM-point contact clustering, focused on the ESP–GER semifinal (July 5, 2024); table shifted from S12 to S13 once `13` claimed S12 for its new duration table |
 
 Every one of these notebooks reads only from `data/` — no database, no notebook-to-notebook execution order dependency beyond "06 before 07" (for the hardcoded exponents) and "09/14 before nothing" (their outputs aren't reused elsewhere). Re-running any of them reproduces its plots in `plots/<figX>/` byte-for-byte, with the caveats below.
 
-This holds whether `data/` is the full internal dataset or the anonymized Zenodo export — see [`data/README.md`](data/README.md) for the one notebook (`11`) with a minor caveat when running against the Zenodo export specifically.
+This holds whether `data/` is the full internal dataset or the anonymized Zenodo export — see [`data/README.md`](data/README.md) for the two notebooks (`11`, `12`) with a minor caveat when running against the Zenodo export specifically.
 
 ### Things that legitimately differ between runs
 

@@ -26,6 +26,17 @@ document how the original author found the specific tile ID hardcoded a few cell
 (`tile_c = ...`); the notebook's actual saved output doesn't depend on re-running them, so
 just skip past the error and continue.
 
+The other is [`12_figs10.ipynb`](../12_figs10.ipynb) (Fig S10's example heatmap): it picks
+25 illustrative device pairs per category with `random.seed(1); random.sample(sorted(x), ...)`,
+sorted on the `pair` column. Since this export's device-pair identifiers are hashed
+differently than the internal pipeline's, that sort order — and so which 25 real pairs get
+shown — differs from a run against the internal dataset. This doesn't run into any error,
+and the figure's actual point is unaffected: "random" pairs are co-located on exactly 1 day
+out of the period by definition, and only "recurrent" pairs with ≥30 days of co-location are
+eligible to be sampled, so whichever pairs get picked, the recurrent rows will always look
+dense and the random rows sparse. It just means this particular figure isn't reproducible
+byte-for-byte from this export, unlike everything else in `02`–`14`.
+
 `00_metadata.ipynb` and `01_data.ipynb` query the database that produced this dataset in
 the first place; that database no longer exists, so those two notebooks can't be
 re-executed from scratch by anyone, including the original authors. Start at `02`.

@@ -31,8 +31,9 @@ an unexpected side effect, documentation that's gone stale) as a question
 rather than resolving it silently. Several such things have gotten their own
 named section below once confirmed and acted on: see "Corrected: Germany-wide
 `contacts_unique`...", "Corrected: Fig 5 panel B / Fig S11's \"stacked\"
-histograms weren't actually stacked", and "Corrected: table numbering in
-filenames vs. the manuscript" (genuine bugs/mismatches, each fixed only
+histograms weren't actually stacked", "Corrected: table numbering in
+filenames vs. the manuscript", and "Corrected: Fig S7 panel B (DoKomi) plot
+files were missing from `plots/`" (genuine bugs/mismatches, each fixed only
 after explicit user sign-off) and "Known issue: \"day − 7\" baseline..." (a
 methodological quirk, flagged and locally worked around, but not silently
 fixed anywhere else) for the pattern to follow if this happens again.
@@ -238,6 +239,39 @@ story (recurrent contacts cluster at short home-to-home distances, random
 contacts at long distances, on both event and non-event days), but
 different absolute bar heights in the overlap region between categories
 than the pre-fix version.
+
+## Corrected: Fig S7 panel B (DoKomi) plot files were missing from `plots/`
+
+Found while running a full reproducibility test of notebooks 02–14 against a
+real Zenodo download (`data/` swapped out for the public export, `data_ref/`
+holding a backup of the original for comparison). `10_figs7_tabs8.ipynb`
+produces Fig S7 from whichever event `event_here` is currently set to (the
+cell is a manual swap: `event_here, event_hour = 'Rammstein', 19` is active,
+`'DoKomi', 10` sits commented out right below it) — so a single execution
+only regenerates one of the figure's two panels. Only the Rammstein branch's
+output (`plots/figs7/contacts_around_Rammstein_*`) was git-tracked; there was
+no `plots/figs7/contacts_around_DoKomi_*` at all. Tracing git history found
+why: `plots/figs3/contacts_around_DoKomi_*` existed once, but got deleted by
+commit `6cc6a1c` ("matched folders for plots with figure numbering") as part
+of a `figs3`→`figs7` path reorg — the Rammstein files reappeared under the
+new `plots/figs7/` path in that same reorg, but the DoKomi files never did,
+and nobody re-ran the DoKomi branch afterward to regenerate them.
+
+Confirmed this was a lost artifact, not a broken computation: temporarily
+swapped `event_here` to `'DoKomi', 10`, re-ran, and pixel-diffed the result
+against the pre-reorg committed version (`6cc6a1c^`) — same image dimensions,
+differing only by the jitter/CI-band non-determinism already catalogued for
+this notebook's violin/line plots. Fixed by regenerating and committing the
+6 missing files (`contacts_around_DoKomi_sumtooneFalse{,_line,_simple}.{jpg,pdf}`)
+under `plots/figs7/`; `10_figs7_tabs8.ipynb` itself is unchanged (still
+defaults to the Rammstein branch, matching its Table S8 markdown cell).
+
+Takeaway for next time: this notebook's Rammstein/DoKomi split is a
+single-variable branch, not a pair of sibling cells like the ones catalogued
+in "Notebook structure" below — re-executing it only ever regenerates
+*one* of Fig S7's two panels. Verifying or regenerating this notebook's
+output means running it twice, once per `event_here` value, or the other
+branch's plots will silently go stale (as happened here).
 
 ## Known issue: "day − 7" baseline can collide with a different real MGE
 
@@ -467,7 +501,20 @@ as a map of what each notebook expects, not a verified schema dump.
 | `data/fig6/osmpolygonline_contacts.csv` | `day`, `stime`, `dids`, `lon`, `lat`, `tl7`, plus many OSM feature columns (`cn_poi.*`, duplicate `.1` columns dropped) | 01 (written, then reloaded) | none — not read by 15 |
 | `data/figs1/map_pings_*.csv` | `day`, `stime`, `lon`, `lat`, plus `did`/`tl8` (present but unused by 02, dropped for public release) — exists for 2 days per city (the event day and its non-event baseline exactly 7 days earlier, both rendered as separate Fig S1 panels per the caption); city names in the *filename* (not the data) are ASCII-transliterated (`city.lower().replace('ä','ae').replace('ö','oe').replace('ü','ue')` — so `Köln`→`koeln`, `Düsseldorf`→`duesseldorf`) since Zenodo rejects non-ASCII filenames; same convention in `01`, `02`, `15` wherever a city name feeds a path instead of a data value | 01 | 02, 15 (both days) |
 
-**Reproducibility from the public/redacted export:** every column `15_data_zenodo.ipynb` drops or hashes for privacy is, by the above, either not read at all by notebooks 02–14, or read only for grouping/joining (device-ID hashing doesn't change counts, distances, or classifications). The one exception is `11_figs8.ipynb`: four bare-display cells (`set(data_osm2[...].tl)` and similar) use the dropped `tl` column purely to let the *original author* discover which tile ID to hardcode into `tile_c` later — those specific cells error out if run against the redacted export, but the notebook's actual saved output (the worked reverse-geocoding example) doesn't depend on them, since the hardcoded `tile_c` values are already in the notebook. Net effect: notebooks 02, 03, 04, 06, 07, 08, 09, 10, 13, 14 (plus the no-data-dependency 05, 12) reproduce byte-identical output from the public export alone; 11 does too, provided a reader skips those four inspection cells (or just treats their `AttributeError` as expected and moves on to the next cell).
+**Reproducibility from the public/redacted export:** every column `15_data_zenodo.ipynb` drops or hashes for privacy is, by the above, either not read at all by notebooks 02–14, or read only for grouping/joining (device-ID hashing doesn't change counts, distances, or classifications). The one exception is `11_figs8.ipynb`: four bare-display cells (`set(data_osm2[...].tl)` and similar) use the dropped `tl` column purely to let the *original author* discover which tile ID to hardcode into `tile_c` later — those specific cells error out if run against the redacted export, but the notebook's actual saved output (the worked reverse-geocoding example) doesn't depend on them, since the hardcoded `tile_c` values are already in the notebook. Net effect: notebooks 02, 03, 04, 06, 07, 08, 09, 10, 13, 14 (plus the no-data-dependency 05) reproduce byte-identical output from the public export alone; 11 does too, provided a reader skips those four inspection cells (or just treats their `AttributeError` as expected and moves on to the next cell).
+
+**Empirically confirmed**, not just argued from the column tables above: ran
+02–14 headlessly against a real Zenodo download swapped in as `data/`
+(00/01 skipped, dead DB; 15 skipped, writes into hard-rule-protected
+`zenodo/data/` and is the wrong direction — it *produces* this export, so
+running it against its own output would just error on already-redacted
+columns). Every plot and every pasted markdown table matched, modulo the
+already-catalogued non-determinism sources (PDF timestamps, hash-order pixel
+jitter, jitter/CI-band plots) — except the two genuine findings written up
+above (the Fig S10 pair-sampling caveat and the missing DoKomi plot files,
+now fixed).
+
+**`12_figs10.ipynb` is the one exception to "byte-identical from the public export."** It does have a data dependency (`data/fig5/follow_didpairs.csv`) — a prior version of this section wrongly grouped it with `05` as having none. Fig S10's example heatmap picks its 25 illustrative device pairs per stability category via `random.seed(1); random.sample(sorted(x), nplot)`, sorting on the string-valued `pair` column. Since Zenodo one-way-hashes device-pair identifiers differently than the internal pipeline (see `zenodo_description.html`), `sorted(x)` orders differently against the public export, so a different (but equally valid) subset of real pairs gets illustrated — confirmed via pixel diff against the internally-produced version: same image dimensions, but 34% of pixels differ (max channel delta 234), because entire example-pair rows show different presence patterns. Not a bug, and not even a lucky coincidence — Fig S10 is a schematic (blank y-axis labels, no real identities shown), and the dense-recurrent-vs-sparse-random property it illustrates is guaranteed by construction regardless of which 25 pairs get sampled: `stability=0` ("random") pairs are co-located on exactly 1 day out of the 98-day period by definition (every one of the 1,922,553 candidates, confirmed directly: mean/min/max all 1.0), while the notebook only samples "recurrent" pairs from the subset pre-filtered to `≥30` days on (4,574 of 151,789 qualify). Any 25-pair sample will always show one dot per random-category row against a ≥30%-filled row for every recurrent-category one. This means Fig S10 is the one figure in the pipeline whose specific rendered content isn't reproducible byte/pixel-for-pixel from the public data alone — but its actual message is robust to that by design.
 
 ## Preparing a Zenodo re-upload
 
