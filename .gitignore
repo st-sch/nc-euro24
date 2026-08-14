@@ -10,7 +10,7 @@
 # raw data (too big for Github)
 data/*
 !data/README.md
-data_zenodo/*
+zenodo/
 
 # dirty notebooks
 notebooks/
@@ -26,3 +26,4 @@ figures/*.svg
 
 # ???
 **/.DS_Store
+__pycache__
